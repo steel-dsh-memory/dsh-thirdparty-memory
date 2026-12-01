@@ -21,6 +21,12 @@ All notable changes to this project are documented here. The format follows
   database. The manager's snapshot helper also refuses a non-SQLite source,
   so changing the store directory can no longer produce a silently empty
   snapshot.
+- **Install/upgrade headroom.** The manager extracts its bundled Node runtime
+  into `%LOCALAPPDATA%` (normally C:), and SQLite migration/repair needs
+  temporary and backup space. Keep at least 200 MB free on C: (300 MB or more
+  recommended, plus room proportional to the memory file). If C: is full,
+  SQLite reports `database or disk is full`; 0.4.10 preserves the original
+  files and degrades to read-only, but does not complete the repair.
 
 ## [0.4.9] — 2026-12-01
 

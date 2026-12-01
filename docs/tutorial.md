@@ -35,6 +35,8 @@ Two rules that explain most confusion:
 
 ### 1.1 Before you start
 
+> **C: drive space (0.4.10):** The manager exe extracts its bundled Node runtime into `%LOCALAPPDATA%\dsh-thirdparty-memory\` (normally on C:). SQLite migration and the 0.4.10 hybrid repair also write backups/temporary files in the store and system temp directories. Before installing or upgrading, keep at least **200 MB** free on C: (300 MB or more recommended; add room proportional to the memory file if it is large). If C: is short on space, SQLite may report `database or disk is full`; 0.4.10 preserves the original files and degrades to read-only, but the automatic repair will not complete.
+
 * Windows 10/11.
 * Any DSH host already installed: DSH Desktop (MSIX), the DeepSeek Harness portable build, or the CLI (`dsh`).
 * Nothing else. No Node install needed if you use the exe (it ships Node 24); with the script/manual route, Node 18+ must be resolvable. SQLite storage needs `node:sqlite` (Node 22.5+); on an older runtime the plugin falls back to JSON.

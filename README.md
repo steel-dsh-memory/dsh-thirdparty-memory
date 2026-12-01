@@ -94,6 +94,8 @@ If no scene and no quote come to mind, write nothing — an empty persona sectio
 
 ## Install
 
+> **C: drive space (0.4.10):** The manager exe extracts its bundled Node runtime into `%LOCALAPPDATA%\dsh-thirdparty-memory\` (normally on C:). SQLite migration and the 0.4.10 hybrid repair also write backups/temporary files in the store and system temp directories. Before installing or upgrading, keep at least **200 MB** free on C: (300 MB or more recommended; add room proportional to the memory file if it is large). If C: is short on space, SQLite may report `database or disk is full`; 0.4.10 preserves the original files and degrades to read-only, but the automatic repair will not complete.
+
 ### 1. Manager exe (from Releases)
 
 Download `dsh-memory-manager.exe` from the [Releases](../../releases) page — it is not committed to this repository. It is a single **unsigned** file (~34 MB) that embeds the Node runtime; Windows SmartScreen may warn about it, and you can build it yourself with `build-single-exe.ps1` if you prefer to compile the source. The first launch asks for the UI language (English / 简体中文 / 繁體中文), extracts the bundled runtime into `%LOCALAPPDATA%\dsh-thirdparty-memory\`, starts the memory page and opens it in your browser. A tray icon stays around:

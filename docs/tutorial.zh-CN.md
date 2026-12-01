@@ -35,6 +35,8 @@
 
 ### 1.1 开始之前
 
+> **C 盘空间要求（0.4.10）：** 管理器 exe 会把内置 Node 运行时解压到 `%LOCALAPPDATA%\dsh-thirdparty-memory\`（通常就在 C 盘）；SQLite 迁移和 0.4.10 的混合库自动修复还会在库目录和系统临时目录写备份/临时文件。安装或升级前，请确保 C 盘至少还有 **200 MB** 可用空间（建议 300 MB 以上；记忆库较大时，再按库大小额外预留）。C 盘不足时 SQLite 可能报 `database or disk is full`；0.4.10 会保留原文件并只读降级，但不会完成自动修复。
+
 * Windows 10/11。
 * 已经装好任意一种 DSH 宿主：DSH Desktop（MSIX）、DeepSeek Harness 便携版，或命令行 `dsh`。
 * 不需要别的。用 exe 的话连 Node 都不用装（自带 Node 24）；用脚本或手工方式则要求 Node 18+ 能被解析到。SQLite 存储需要 `node:sqlite`（Node 22.5+）；运行时更老时插件会自动回退到 JSON。

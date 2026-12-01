@@ -94,6 +94,8 @@ dsh-thirdparty-memory 走中间那条路：记忆先**分类**，注入前先**�
 
 ## 安装
 
+> **C 盘空间要求（0.4.10）：** 管理器 exe 会把内置 Node 运行时解压到 `%LOCALAPPDATA%\dsh-thirdparty-memory\`（通常就在 C 盘）；SQLite 迁移和 0.4.10 的混合库自动修复还会在库目录和系统临时目录写备份/临时文件。安装或升级前，请确保 C 盘至少还有 **200 MB** 可用空间（建议 300 MB 以上；记忆库较大时，再按库大小额外预留）。C 盘不足时 SQLite 可能报 `database or disk is full`；0.4.10 会保留原文件并只读降级，但不会完成自动修复。
+
 ### 方式一：管理程序 exe（从 Releases 下载）
 
 从 [Releases](../../releases) 页面下载 `dsh-memory-manager.exe` —— 它不在本仓库里。这是一个 **unsigned** 的单文件（约 34 MB），内嵌 Node 运行时；Windows SmartScreen 可能因此提示，你也可以用 `build-single-exe.ps1` 自己从源码编译。首次启动会问界面语言（English / 简体中文 / 繁體中文），把自带运行时解压到 `%LOCALAPPDATA%\dsh-thirdparty-memory\`，启动记忆页并在浏览器打开。之后托盘常驻：
