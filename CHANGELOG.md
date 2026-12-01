@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.10] — 2026-12-01
+
+### Fixed
+
+- **0.4.7 JSON-in-`.sqlite` hybrid no longer stays read-only.** When the
+  SQLite path contains a valid `{ entries: [...] }` JSON document left by the
+  old no-`node:sqlite` fallback, `loadStore` now backs up the original bytes,
+  materializes the JSON sibling, migrates it through the normal copy-only path,
+  and returns a writable SQLite store. A newer `.json` sibling wins so a
+  deliberately cleared library is not resurrected; corrupt/non-store bytes
+  still degrade read-only and remain byte-identical. The repair is protected
+  by a cross-process lock and rolls back the hybrid file on failure; if the
+  rollback itself cannot complete (for example a full disk), it returns a
+  read-only snapshot instead of letting SQLite open the JSON as an empty
+  database. The manager's snapshot helper also refuses a non-SQLite source,
+  so changing the store directory can no longer produce a silently empty
+  snapshot.
+
 ## [0.4.9] — 2026-12-01
 
 ### Fixed
