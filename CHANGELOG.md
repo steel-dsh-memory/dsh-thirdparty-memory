@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.9] — 2026-12-01
+
+### Fixed
+
+- **P1-4 residual — standalone page launchers now open the configured URL.**
+  `start-memory-page.vbs` asks `server.js --print-url` for the same
+  `pageHost`/`pagePort` resolved from `MEMORY_PAGE_*` or
+  `cordis.patch.yml`; the `.bat` wrappers no longer hard-code
+  `http://127.0.0.1:7891/`. When the server is bound to `0.0.0.0`/`::`, the
+  browser URL uses `127.0.0.1`. No memory file is opened by `--print-url`.
+
 ## [0.4.8] — 2026-12-01
 
 Safety release for the 0.4.7 storage audit. No schema change, no memory-file

@@ -105,6 +105,13 @@ const VERSION = pluginVersion()
 const BUILD_ID = pluginBuildId()
 const STARTED_AT = new Date().toISOString()
 
+// 启动器用：只解析环境变量/cordis.patch.yml，不打开记忆库、不启动 HTTP。
+if (process.argv.includes("--print-url")) {
+  const displayHost = HOST === "0.0.0.0" || HOST === "::" ? "127.0.0.1" : HOST
+  console.log(`http://${displayHost}:${PORT}/`)
+  process.exit(0)
+}
+
 /** 健康信息：新进程靠它判断「占着端口的是不是本插件、是不是同一个构建」。 */
 function healthPayload() {
   return {

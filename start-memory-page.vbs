@@ -3,7 +3,7 @@
 ' content in a BOM-less file, so everything location-dependent is derived at runtime.
 Option Explicit
 
-Dim fso, shell, baseDir, nodeExe, serverJs, logFolder, logPath, command
+Dim fso, shell, baseDir, nodeExe, serverJs, logFolder, logPath, command, pageUrl
 
 Set fso = CreateObject("Scripting.FileSystemObject")
 Set shell = CreateObject("WScript.Shell")
@@ -53,6 +53,23 @@ Function ResolveNode()
   On Error GoTo 0
 End Function
 
+Function ResolveUrl()
+  Dim exec, line, probe
+  ResolveUrl = "http://127.0.0.1:7891/"
+  On Error Resume Next
+  probe = """" & nodeExe & """ """ & serverJs & """ --print-url"
+  Set exec = shell.Exec(probe)
+  If Err.Number <> 0 Then Exit Function
+  Do While Not exec.StdOut.AtEndOfStream
+    line = Trim(exec.StdOut.ReadLine())
+    If Left(line, 7) = "http://" Or Left(line, 8) = "https://" Then
+      ResolveUrl = line
+      Exit Do
+    End If
+  Loop
+  On Error GoTo 0
+End Function
+
 If Not fso.FileExists(serverJs) Then
   WriteLog "FAIL server.js not found: " & serverJs
   MsgBox "server.js is missing next to this launcher.", 16, "dsh memory page"
@@ -69,3 +86,7 @@ End If
 command = """" & nodeExe & """ """ & serverJs & """"
 WriteLog "starting: " & command
 shell.Run command, 0, False
+pageUrl = ResolveUrl()
+WriteLog "opening: " & pageUrl
+WScript.Sleep 1500
+shell.Run pageUrl, 1, False
