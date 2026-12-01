@@ -74,6 +74,7 @@ $resources = [ordered]@{
   "app_tutorial_zh_tw.txt" = Join-Path $PluginDir "docs\tutorial.zh-TW.txt"
   "app_license.txt"        = Join-Path $PluginDir "LICENSE"
   "app_node_license.txt"   = Join-Path $PluginDir "docs\NODE-LICENSE.txt"
+  "app_snapshot_store.js"  = Join-Path $PluginDir "tools\snapshot-store.js"
 }
 
 $missing = @()
@@ -107,7 +108,7 @@ if (-not (Test-Path -LiteralPath $source)) { throw "source not found: $source" }
 if (Test-Path -LiteralPath $Out) { Remove-Item -LiteralPath $Out -Force }
 Write-Host "compiling ..."
 $cscArgs = @(
-  "/nologo", "/target:winexe", "/optimize+", "/platform:anycpu",
+  "/nologo", "/target:winexe", "/optimize+", "/platform:anycpu", "/codepage:65001",
   "/out:$Out",
   "/r:System.dll", "/r:System.Core.dll", "/r:System.Windows.Forms.dll", "/r:System.Drawing.dll", "/r:System.Management.dll"
 ) + $resourceArgs + @($source)

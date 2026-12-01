@@ -4,6 +4,34 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.8] — 2026-12-01
+
+Safety release for the 0.4.7 storage audit. No schema change, no memory-file
+migration; upgrading only replaces plugin code and the manager binary.
+
+### Fixed
+
+- **P1-1 — interrupted JSON→SQLite migration can no longer become a silent
+  empty library.** A `.migrating` marker is written before the database is
+  created; `read()` retries or returns `degraded` when the database is empty
+  with `revision=0` and old JSON is still present. Failed migrations no longer
+  `unlink` the database file, which also removes the POSIX-only concurrent
+  migration deletion.
+- **P1-2/P1-3 — Node <22.5 JSON fallback writes `memory.json`, not
+  `memory.sqlite`.** The fallback reads the JSON sibling first, then the legacy
+  plugin JSON; upgrading Node later migrates the JSON instead of opening a
+  “file is not a database” store. Existing JSON-at-`.sqlite` files are shown as
+  degraded instead of being overwritten.
+- **P1-4 — independent page launchers no longer replace a page serving another
+  store.** `sameFile()` canonicalizes `.json`/`.sqlite` aliases; a page with a
+  different `dataFile` causes the new process to exit instead of killing the
+  correct one. `server.js` also resolves `dataFile`/`pagePort` from
+  `cordis.patch.yml` when the launcher has no plugin environment.
+- **P1-5 — manager store migration uses a consistent SQLite snapshot.**
+  `ChangeStore()` now refuses to run while DSH still holds the database, then
+  uses `VACUUM INTO` + `quick_check` instead of copying the main file, WAL and
+  SHM independently. The source store is left untouched on failure.
+
 ## [0.4.7] — 2026-11-13
 
 Security and correctness release for the two P1 “load-bearing” findings and four

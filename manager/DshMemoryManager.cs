@@ -32,7 +32,7 @@ using System.Windows.Forms;
 /// </summary>
 static class Program
 {
-    const string Version = "0.4.7";
+    const string Version = "0.4.8";
     const int DefaultPort = 7891;
     const string DefaultHost = "127.5.0.1";
     const string MutexName = "Global\\dsh-thirdparty-memory-manager";
@@ -79,6 +79,7 @@ static class Program
         { "app_tutorial_zh_tw.txt", "docs\\tutorial.zh-TW.txt" },
         { "app_license.txt", "LICENSE" },
         { "app_node_license.txt", "docs\\NODE-LICENSE.txt" },
+        { "app_snapshot_store.js", "snapshot-store.js" },
     };
 
     [STAThread]
@@ -755,6 +756,57 @@ static class Program
         return killed;
     }
 
+    /** 源库被 DSH 插件打开时，Windows 上无法独占打开；用它做换目录前的预检。 */
+    static bool CanOpenExclusive(string path)
+    {
+        if (!File.Exists(path)) return true;
+        try
+        {
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                return true;
+            }
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    static string QuoteArg(string value)
+    {
+        return "\"" + value.Replace("\"", "\\\"") + "\"";
+    }
+
+    /** 调内嵌 Node 的 snapshot-store.js：VACUUM INTO / quick_check。 */
+    static void RunNodeSnapshot(params string[] args)
+    {
+        string script = Path.Combine(appDir, "snapshot-store.js");
+        if (!File.Exists(script)) throw new Exception("缺少 snapshot-store.js");
+        string arguments = QuoteArg(script) + " " + string.Join(" ", Array.ConvertAll(args, QuoteArg));
+        var info = new ProcessStartInfo(nodeExe, arguments)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        using (Process process = Process.Start(info))
+        {
+            string output = process.StandardOutput.ReadToEnd();
+            string error = process.StandardError.ReadToEnd();
+            if (!process.WaitForExit(20000))
+            {
+                try { process.Kill(); } catch { }
+                throw new Exception("快照超时");
+            }
+            if (process.ExitCode != 0)
+            {
+                throw new Exception((error + " " + output).Trim());
+            }
+        }
+    }
+
     static void OpenPage()
     {
         try
@@ -878,14 +930,33 @@ static class Program
                 Directory.CreateDirectory(target);
                 if (migrate)
                 {
-                    // SQLite 连 -wal/-shm 一起复制，避免只搬主库丢最后一批已提交页。
-                    foreach (string suffix in new[] { "", "-wal", "-shm" })
+                    // StopServer 只停记忆页，不会停 DSH 宿主里的插件。插件还握着 SQLite 时
+                    // 直接 File.Copy 会得到不一致的主库/WAL 组合；先做独占预检，失败就中止。
+                    // 只切换目录（不迁移）不需要读源库，因此不要求 DSH 退出。
+                    if (!CanOpenExclusive(sqliteExists ? sqliteFile : dataFile))
                     {
-                        string source = sqliteFile + suffix;
-                        if (!File.Exists(source)) continue;
-                        string dst = Path.Combine(target, Path.GetFileName(source));
-                        if (File.Exists(dst)) File.Copy(dst, dst + ".bak", true);
-                        File.Copy(source, dst, true);
+                        MessageBox.Show(
+                            "DSH 仍在运行，记忆库还被插件占用。\n\n请先完全退出 DSH（不是只关记忆页），再重试换目录。",
+                            AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+                    if (sqliteExists)
+                    {
+                        string targetSqlite = Path.Combine(target, "memory.sqlite");
+                        foreach (string suffix in new[] { "", "-wal", "-shm" })
+                        {
+                            string dst = targetSqlite + suffix;
+                            if (File.Exists(dst)) File.Copy(dst, dst + ".bak", true);
+                        }
+                        // VACUUM INTO 的目标必须不存在；备份后清掉旧目标的主库/WAL/SHM。
+                        foreach (string suffix in new[] { "", "-wal", "-shm" })
+                        {
+                            string dst = targetSqlite + suffix;
+                            if (File.Exists(dst)) File.Delete(dst);
+                        }
+                        // 用 SQLite 自己生成一致快照，自动包含 WAL 中已提交的内容。
+                        RunNodeSnapshot("snapshot", sqliteFile, targetSqlite);
+                        RunNodeSnapshot("check", targetSqlite);
                     }
                     if (jsonExists)
                     {

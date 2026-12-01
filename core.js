@@ -242,6 +242,11 @@ export function migrationSentinel(dbFile) {
   return String(dbFile ?? "") + ".migrated"
 }
 
+/** 迁移进行中的标记：进程在 open()/writeStore() 之间被杀时，下次启动靠它识别。 */
+export function migrationMarker(dbFile) {
+  return String(dbFile ?? "") + ".migrating"
+}
+
 
 let sqliteProbe
 function sqliteDatabaseClass() {
@@ -266,6 +271,21 @@ export function sqlitePathFor(file) {
   if (lower.endsWith(".sqlite") || lower.endsWith(".sqlite3") || lower.endsWith(".db")) return value
   if (lower.endsWith(".json")) return value.slice(0, -5) + ".sqlite"
   return value.length > 0 ? value + ".sqlite" : "memory.sqlite"
+}
+
+/**
+ * JSON 回退/兼容层路径：.sqlite/.sqlite3/.db 映射到同主名 .json；.json 原样。
+ * 无 node:sqlite 时只能写这里，绝不能把 JSON 写进 .sqlite 路径。
+ */
+export function jsonPathFor(file) {
+  const value = String(file ?? "").trim()
+  if (value.length === 0) return "memory.json"
+  const lower = value.toLowerCase()
+  if (lower.endsWith(".json")) return value
+  if (lower.endsWith(".sqlite")) return value.slice(0, -7) + ".json"
+  if (lower.endsWith(".sqlite3")) return value.slice(0, -8) + ".json"
+  if (lower.endsWith(".db")) return value.slice(0, -3) + ".json"
+  return value + ".json"
 }
 
 /** 默认数据目录：在插件目录之外，所以更新插件不会碰到记忆。 */
@@ -462,31 +482,83 @@ function createSqliteBackend(DatabaseSync, dbFile, sourceFile, legacyFile) {
   function open() {
     mkdirSync(dirname(dbFile), { recursive: true })
     const db = new DatabaseSync(dbFile)
-    db.exec("PRAGMA busy_timeout = 4000")
-    db.exec("PRAGMA journal_mode = WAL")
-    db.exec("PRAGMA synchronous = NORMAL")
-    db.exec(SCHEMA)
-    handle = db
-    cachedVectors = null
-    return db
+    try {
+      db.exec("PRAGMA busy_timeout = 4000")
+      db.exec("PRAGMA journal_mode = WAL")
+      db.exec("PRAGMA synchronous = NORMAL")
+      db.exec(SCHEMA)
+      handle = db
+      cachedVectors = null
+      return db
+    } catch (error) {
+      // 打不开（比如文件其实是 JSON）时立刻释放句柄，别把半开连接留在进程里。
+      try {
+        db.close()
+      } catch {
+        /* 已关闭 */
+      }
+      throw error
+    }
   }
 
   // 迁移只读 JSON、只写新库；JSON 与备份都不会被改动。
   function migrateFrom(jsonFile) {
     const parsed = readJsonStore(jsonFile)
     if (!parsed.ok) return { ok: false, missing: parsed.missing }
+    const marker = migrationMarker(dbFile)
+    // 先备份旧 JSON：备份失败时连库都不要建，保持原来的降级行为。
     const backup = jsonFile + ".bak_pre_sqlite_" + timestampForFile()
     try {
       copyFileSync(jsonFile, backup)
     } catch {
       return { ok: false, missing: false, error: "backup-failed" }
     }
-    const db = open()
-    // 迁移失败（比如旧 JSON 里有重复 id）时不能把刚建出来的空库留在磁盘上：
-    // 下一次读看到的会是「一个正常的空库」——degraded 消失、写入放行，旧 JSON
-    // 里的记忆从此再也看不见。把半成品删掉，让每次读都诚实地回到降级状态。
+    // 再落标记、再建库：进程如果在 open() 之后被杀，磁盘上会留下一个合法空库；
+    // 这个标记让下一次 read() 知道它不是正常的空库。
     try {
+      writeFileSync(
+        marker,
+        JSON.stringify({ source: jsonFile, startedAt: nowIso(), pid: process.pid }),
+        "utf8",
+      )
+    } catch {
+      return { ok: false, missing: false, error: "migration-marker-failed" }
+    }
+    const db = open()
+    try {
+      const currentRevision = Number(readMeta(db, "revision") || 0)
+      // 另一个进程已经完成迁移：保留它的库，别再拿旧 JSON 覆盖一遍。
+      if (currentRevision > 0) {
+        const existing = readStore(db)
+        try {
+          unlinkSync(marker)
+        } catch {
+          /* 标记可能已被另一个进程删除 */
+        }
+        return { ok: true, store: existing, backup }
+      }
+      // writeStore 的乐观锁要求期望 revision 与库一致；重试迁移时库可能已经存在。
+      parsed.store.revision = currentRevision
       writeStore(db, parsed.store)
+      writeMeta(db, "migrated_from", jsonFile)
+      writeMeta(db, "migrated_at", nowIso())
+      // v0.4.1：立志记下"已经迁移过了"。否则将来库文件一旦丢失，
+      // 代码会以为这是首次启动，又拿 2026-11-09 的旧 JSON 覆盖出一个"新库"。
+      try {
+        writeFileSync(
+          migrationSentinel(dbFile),
+          JSON.stringify({ migratedFrom: jsonFile, at: nowIso(), dbFile }, null, 2),
+          "utf8",
+        )
+      } catch {
+        /* 哨兵写不了不阻断迁移，只是少一层保护 */
+      }
+      try {
+        unlinkSync(marker)
+      } catch {
+        /* 标记可能已被另一个进程删除 */
+      }
+      return { ok: true, store: readStore(db), backup }
     } catch (error) {
       try {
         db.close()
@@ -495,29 +567,23 @@ function createSqliteBackend(DatabaseSync, dbFile, sourceFile, legacyFile) {
       }
       handle = null
       cachedVectors = null
-      for (const suffix of ["", "-wal", "-shm"]) {
-        try {
-          unlinkSync(dbFile + suffix)
-        } catch {
-          /* 文件不存在就算了 */
-        }
+      // 不删除 dbFile：Linux 上另一个进程可能正打开它；空库由 marker + read() 守卫。
+      try {
+        writeFileSync(
+          marker,
+          JSON.stringify({
+            source: jsonFile,
+            startedAt: nowIso(),
+            pid: process.pid,
+            error: String(error?.message ?? error),
+          }),
+          "utf8",
+        )
+      } catch {
+        /* 标记写不了就只能靠空库守卫 */
       }
       throw error
     }
-    writeMeta(db, "migrated_from", jsonFile)
-    writeMeta(db, "migrated_at", nowIso())
-    // v0.4.1：立志记下"已经迁移过了"。否则将来库文件一旦丢失，
-    // 代码会以为这是首次启动，又拿 2026-11-09 的旧 JSON 覆盖出一个"新库"。
-    try {
-      writeFileSync(
-        migrationSentinel(dbFile),
-        JSON.stringify({ migratedFrom: jsonFile, at: nowIso(), dbFile }, null, 2),
-        "utf8",
-      )
-    } catch {
-      /* 哨兵写不了不阻断迁移，只是少一层保护 */
-    }
-    return { ok: true, store: readStore(db), backup }
   }
 
   // 迁移失败时，旧 JSON 仍然可读：把它的内容以 degraded 形式返回。
@@ -758,12 +824,89 @@ function createSqliteBackend(DatabaseSync, dbFile, sourceFile, legacyFile) {
     return map
   }
 
+  /** 可能作为迁移源的 JSON：优先当前 dataFile 的 JSON 兄弟，最后才是旧的插件目录 JSON。 */
+  function sourceCandidates() {
+    const list = []
+    for (const candidate of [sourceFile, jsonPathFor(dbFile), legacyFile]) {
+      if (!candidate || candidate === dbFile) continue
+      if (list.includes(candidate)) continue
+      if (existsSync(candidate)) list.push(candidate)
+    }
+    return list
+  }
+
+  /** 空库 + 旧 JSON + 没有迁移完成痕迹：绝不当作正常空库，先降级。 */
+  function guardEmptyStore(store, source) {
+    if (store.degraded) return store
+    if (store.entries.length > 0 || Number(store.revision ?? 0) > 0) return store
+    if (!source || existsSync(migrationSentinel(dbFile))) return store
+    store.degraded = {
+      reason: "SQLite 库是空的，但旧 JSON 仍然存在，可能是上次迁移中断；已拒绝写入以免覆盖旧记忆",
+      dbFile,
+      fallback: source,
+    }
+    return store
+  }
+
+  function readExisting(db) {
+    const store = readStore(db)
+    return decorate(guardEmptyStore(store, sourceCandidates()[0] ?? ""))
+  }
+
   const backend = {
     read() {
-      if (handle) return decorate(readStore(handle))
+      const marker = migrationMarker(dbFile)
+      if (existsSync(marker)) {
+        let existing = null
+        if (handle || existsSync(dbFile)) {
+          if (!handle) open()
+          existing = readStore(handle)
+          if (
+            existing.entries.length > 0 ||
+            Number(existing.revision ?? 0) > 0 ||
+            readMeta(handle, "migrated_at")
+          ) {
+            // 迁移已经提交，只是没来得及删标记：清掉它，按正常库返回。
+            try {
+              unlinkSync(marker)
+            } catch {
+              /* 标记可能已被另一个进程删除 */
+            }
+            return decorate(existing)
+          }
+        }
+        const source = sourceCandidates()[0]
+        if (source) {
+          if (handle) {
+            try {
+              handle.close()
+            } catch {
+              /* 已关闭 */
+            }
+            handle = null
+            cachedVectors = null
+          }
+          let migrated
+          try {
+            migrated = migrateFrom(source)
+          } catch (error) {
+            return degradedFromMigration(source, error)
+          }
+          if (migrated.ok) return decorate(migrated.store)
+          if (migrated.missing) return decorate(emptyStore())
+          return degradedFromMigration(source, migrated.error)
+        }
+        const store = emptyStore()
+        store.degraded = {
+          reason: "上次迁移未完成，且找不到可用的旧 JSON；已拒绝写入以免覆盖记忆",
+          dbFile,
+        }
+        return decorate(store)
+      }
+      if (handle) return readExisting(handle)
       if (existsSync(dbFile)) {
         open()
-        return decorate(readStore(handle))
+        return readExisting(handle)
       }
       // v0.4.1：库文件不见了，但曾经迁移过 → 绝不拿旧 JSON 复活一个"新库"。
       // 宁可返回空库 + 降级标记（禁止写入），也不能覆盖掉真实数据。
@@ -771,6 +914,19 @@ function createSqliteBackend(DatabaseSync, dbFile, sourceFile, legacyFile) {
         const store = emptyStore()
         store.degraded = { reason: "库文件丢失（该库曾经从 JSON 迁移过，已拒绝用旧 JSON 复活）", dbFile }
         return decorate(store)
+      }
+      // 无 SQLite 的 0.4.x 会把数据写到 memory.json；升级后先迁它，再迁插件目录里的旧 JSON。
+      const jsonSibling = jsonPathFor(dbFile)
+      if (jsonSibling !== dbFile && jsonSibling !== sourceFile && existsSync(jsonSibling)) {
+        let migrated
+        try {
+          migrated = migrateFrom(jsonSibling)
+        } catch (error) {
+          return degradedFromMigration(jsonSibling, error)
+        }
+        if (migrated.ok) return decorate(migrated.store)
+        if (migrated.missing) return decorate(emptyStore())
+        return degradedFromMigration(jsonSibling, migrated.error)
       }
       if (sourceFile && sourceFile !== dbFile && existsSync(sourceFile)) {
         let migrated
@@ -837,8 +993,10 @@ function createSqliteBackend(DatabaseSync, dbFile, sourceFile, legacyFile) {
       return {
         backend: "sqlite",
         dbFile,
+        jsonFile: jsonPathFor(dbFile),
         sourceFile,
         legacyFile: legacyFile ?? "",
+        migrationPending: existsSync(migrationMarker(dbFile)),
         schemaVersion: SCHEMA_VERSION,
         revision: handle ? Number(readMeta(handle, "revision") || 0) : 0,
         lastBackupAt: handle ? Number(readMeta(handle, "last_backup_at") || 0) : 0,
@@ -850,6 +1008,28 @@ function createSqliteBackend(DatabaseSync, dbFile, sourceFile, legacyFile) {
     },
   }
   return backend
+}
+
+/**
+ * 无 SQLite 时的 JSON 读取顺序：
+ *   1. 当前路径的 JSON 兄弟（memory.sqlite -> memory.json）；
+ *   2. 旧版回退写进 .sqlite 的 JSON（兼容 0.4.7 留下的混合文件）；
+ *   3. 插件目录里的旧 memory.json（0.3.x 升级）。
+ * 只有第 1 个不存在时才向后找，避免把用户已经清空的当前库又用旧数据填回来。
+ */
+function loadJsonStoreWithFallback(target, legacyFile) {
+  const jsonFile = jsonPathFor(target)
+  const primary = loadStoreJson(jsonFile)
+  if (primary.degraded || primary.entries.length > 0 || existsSync(jsonFile)) return primary
+  if (target !== jsonFile && existsSync(target)) {
+    const hybrid = readJsonStore(target)
+    if (hybrid.ok) return hybrid.store
+  }
+  if (legacyFile && legacyFile !== jsonFile && existsSync(legacyFile)) {
+    const legacy = loadStoreJson(legacyFile)
+    if (legacy.degraded || legacy.entries.length > 0) return legacy
+  }
+  return primary
 }
 
 export function loadStore(file, options = {}) {
@@ -873,7 +1053,7 @@ export function loadStore(file, options = {}) {
       return store
     }
   }
-  return loadStoreJson(target)
+  return loadJsonStoreWithFallback(target, options.legacyFile)
 }
 
 export function saveStore(file, store, options = {}) {
@@ -891,7 +1071,9 @@ export function saveStore(file, store, options = {}) {
     backend.write(store, options)
     return
   }
-  saveStoreJson(target, normalizeStore(store))
+  // 无 SQLite 时只写 JSON 兄弟路径。写进 .sqlite 会让下一次升级 Node 后
+  // SQLite 把它当成坏库（file is not a database），整库变成只读降级。
+  saveStoreJson(jsonPathFor(target), normalizeStore(store))
 }
 
 /**
@@ -922,11 +1104,11 @@ export function mutateStore(file, mutator, options = {}) {
 export function storageInfo(file, options = {}) {
   const target = String(file ?? "")
   const backend = backendFor(target, options.legacyFile)
-    if (!backend) return { backend: "json", file: target, sourceFile: target, sqliteAvailable: isSqliteAvailable(), revision: 0, lastBackupAt: 0, lastBackupFile: "", vectorCount: 0, vectorDims: 0 }
+    if (!backend) return { backend: "json", file: jsonPathFor(target), requestedFile: target, sourceFile: jsonPathFor(target), sqliteAvailable: isSqliteAvailable(), revision: 0, lastBackupAt: 0, lastBackupFile: "", vectorCount: 0, vectorDims: 0 }
   try {
     return { sqliteAvailable: true, ...backend.info() }
   } catch {
-    return { backend: "sqlite", dbFile: target.replace(/\.[^.]*$/, ".sqlite"), sourceFile: target, legacyFile: options.legacyFile ?? "", sqliteAvailable: true, revision: 0, lastBackupAt: 0, lastBackupFile: "", vectorCount: 0, vectorDims: VECTOR_DIMS }
+    return { backend: "sqlite", dbFile: sqlitePathFor(target), sourceFile: target, legacyFile: options.legacyFile ?? "", sqliteAvailable: true, revision: 0, lastBackupAt: 0, lastBackupFile: "", vectorCount: 0, vectorDims: VECTOR_DIMS }
   }
 }
 

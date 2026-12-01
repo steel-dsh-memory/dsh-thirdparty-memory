@@ -46,16 +46,61 @@ import {
   parseTags,
   renderInjection,
   saveStore,
+  sqlitePathFor,
   storageInfo,
 } from "./core.js"
 
 const PLUGIN_DIR = dirname(fileURLToPath(import.meta.url))
-const HOST = process.env.MEMORY_PAGE_HOST ?? "127.5.0.1"
-const PORT = Number(process.env.MEMORY_PAGE_PORT ?? 7891)
-const DATA_FILE = process.env.MEMORY_DATA_FILE ?? defaultDataFile()
-const LEGACY_DATA_FILE = process.env.MEMORY_LEGACY_FILE ?? join(PLUGIN_DIR, "data", "memory.json")
+
+/** 候选 patch：独立启动脚本没有插件 env，只能从这里找回 dataFile。 */
+function patchFiles() {
+  const files = []
+  if (process.env.MEMORY_PATCH_FILE) files.push(process.env.MEMORY_PATCH_FILE)
+  if (process.env.DSH_HOME) files.push(join(process.env.DSH_HOME, "profiles", "web", "cordis.patch.yml"))
+  if (process.env.APPDATA) {
+    files.push(join(process.env.APPDATA, "com.yeagoo.dsh-desktop", "harness", "profiles", "web", "cordis.patch.yml"))
+  }
+  if (process.env.USERPROFILE) {
+    files.push(join(process.env.USERPROFILE, ".dsh", "profiles", "web", "cordis.patch.yml"))
+    files.push(join(process.env.USERPROFILE, ".dsh", "profiles", "desktop", "cordis.patch.yml"))
+  }
+  return files
+}
+
+/** 从 plugin 的 patch 块里读一个键，支持单/双引号与行尾注释。 */
+function readPatchValue(key) {
+  const pattern = new RegExp(
+    "^\\s*" +
+      key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") +
+      "\\s*:\\s*(?:\"([^\"]*)\"|'([^']*)'|([^#\\r\\n]*?))\\s*(?:#.*)?$",
+  )
+  for (const file of patchFiles()) {
+    let text
+    try {
+      text = readFileSync(file, "utf8")
+    } catch {
+      continue
+    }
+    const lines = text.split(/\r?\n/)
+    const start = lines.findIndex((line) => /^\s*-\s*id:\s*thirdparty-memory\b/.test(line))
+    if (start < 0) continue
+    for (let index = start + 1; index < lines.length; index += 1) {
+      if (/^\s*-\s*id:/.test(lines[index])) break
+      const match = pattern.exec(lines[index])
+      if (match) return (match[1] ?? match[2] ?? match[3] ?? "").trim()
+    }
+  }
+  return ""
+}
+
+const PATCH_CANDIDATES = patchFiles()
+const HOST = process.env.MEMORY_PAGE_HOST || readPatchValue("pageHost") || "127.5.0.1"
+const PATCH_PORT = Number(readPatchValue("pagePort"))
+const PORT = Number(process.env.MEMORY_PAGE_PORT || (Number.isFinite(PATCH_PORT) && PATCH_PORT > 0 ? PATCH_PORT : 7891))
+const DATA_FILE = process.env.MEMORY_DATA_FILE || readPatchValue("dataFile") || defaultDataFile()
+const LEGACY_DATA_FILE = process.env.MEMORY_LEGACY_FILE || join(PLUGIN_DIR, "data", "memory.json")
 const UI_FILE = join(PLUGIN_DIR, "ui.html")
-const DEFAULT_PROJECT = process.env.MEMORY_CURRENT_PROJECT ?? ""
+const DEFAULT_PROJECT = process.env.MEMORY_CURRENT_PROJECT || readPatchValue("currentProject") || ""
 const VERSION = pluginVersion()
 const BUILD_ID = pluginBuildId()
 const STARTED_AT = new Date().toISOString()
@@ -94,22 +139,6 @@ console.error = ((original) => (...args) => {
 })(console.error)
 
 // ── 配置层（cordis.patch.yml）────────────────────────────────────────────
-function patchCandidates() {
-  const files = []
-  if (process.env.MEMORY_PATCH_FILE) files.push(process.env.MEMORY_PATCH_FILE)
-  if (process.env.DSH_HOME) files.push(join(process.env.DSH_HOME, "profiles", "web", "cordis.patch.yml"))
-  if (process.env.APPDATA) {
-    files.push(join(process.env.APPDATA, "com.yeagoo.dsh-desktop", "harness", "profiles", "web", "cordis.patch.yml"))
-  }
-  if (process.env.USERPROFILE) {
-    files.push(join(process.env.USERPROFILE, ".dsh", "profiles", "web", "cordis.patch.yml"))
-    files.push(join(process.env.USERPROFILE, ".dsh", "profiles", "desktop", "cordis.patch.yml"))
-  }
-  return files
-}
-
-const PATCH_CANDIDATES = patchCandidates()
-
 function readConfigFlags() {
   const fallback = { enabled: true, autoExtract: true, inbox: true, patchFile: PATCH_CANDIDATES[0] ?? "", found: false }
   for (const file of PATCH_CANDIDATES) {
@@ -714,10 +743,14 @@ function sameFile(left, right) {
   // 其它平台大小写敏感，分隔符统一成 /。原来一律小写化会在 Linux 上误判。
   const norm = (value) => {
     const text = String(value ?? "")
+    if (text.length === 0) return ""
     if (process.platform === "win32") return text.replace(/\//g, "\\").toLowerCase()
     return text.replace(/\\/g, "/")
   }
-  return norm(left) === norm(right)
+  // dataFile 可能是 .json（迁移源）或 .sqlite（实际库）；两者指向同一个逻辑库，
+  // 不能因为写法不同就判成“不同数据文件”并替换掉正确的页面进程。
+  if (String(left ?? "").trim().length === 0 || String(right ?? "").trim().length === 0) return false
+  return norm(sqlitePathFor(left)) === norm(sqlitePathFor(right))
 }
 
 async function probeJson(url, timeoutMs = 2000) {
@@ -771,11 +804,20 @@ async function freePortOrExit() {
       console.log(`[dsh-thirdparty-memory] 记忆页已在运行且是当前构建（${VERSION} / ${BUILD_ID}），本次启动跳过。`)
       process.exit(0)
     }
-    if (health.buildId === BUILD_ID) {
-      console.log(
-        `[dsh-thirdparty-memory] 同端口页面使用不同数据文件（旧：${String(health.dataFile ?? "未知")}；新：${DATA_FILE}），` +
-          `替换后启动当前构建 ${VERSION} / ${BUILD_ID}。`,
+    if (!sameStore) {
+      // 不同库的同端口页面绝不能替换：那会把用户正在用的库换成另一个库，
+      // 页面显示 0 条、新记忆写进默认库，形成两个分叉的存储。
+      console.error(
+        `[dsh-thirdparty-memory] ${HOST}:${PORT} 已被同插件但不同数据文件的页面占用` +
+          `（现有：${String(health.dataFile ?? "未知")}；本次：${DATA_FILE}，pid=${String(health.pid)}）。` +
+          `为避免两个库分叉，本进程拒绝替换；请检查 MEMORY_DATA_FILE / dataFile 或改用其他 pagePort。`,
       )
+      process.exit(1)
+    }
+    if (health.buildId === BUILD_ID) {
+      // 同一构建、同一库却走到这里通常只可能是健康接口字段缺失；保留原页面更安全。
+      console.log(`[dsh-thirdparty-memory] 记忆页由同一构建服务（${VERSION} / ${BUILD_ID}），本次启动跳过。`)
+      process.exit(0)
     } else {
       console.log(
         `[dsh-thirdparty-memory] 发现旧构建页面进程 pid=${String(health.pid)}（${String(health.version)} / ${String(health.buildId)}），` +
