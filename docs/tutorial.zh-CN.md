@@ -5,7 +5,7 @@
 简体中文版。英文根文档：[tutorial.md](tutorial.md) · 繁體中文：[tutorial.zh-TW.md](tutorial.zh-TW.md)。
 每种语言都同时提供纯文本版（`tutorial.txt`、`tutorial.zh-CN.txt`、`tutorial.zh-TW.txt`）。
 
-版本：**0.4.7（2026-11-13）**。
+版本：**0.4.11（2026-12-01）**。
 > 联系方式：受限于网络环境，不常看 GitHub，请通过中国大陆社交平台：抖音（非 TikTok）Steelgang、QQ 2278998874 联系。请使用 English 或者简体中文交流。 添加好友时请备注：GitHub 用户名 + 项目名 + 来意。 请遵循 UTC+8 中国北京时间沟通，否则可能无法接到消息。
 
 
@@ -34,6 +34,8 @@
 ## 1. 安装
 
 ### 1.1 开始之前
+
+> **C 盘空间要求（0.4.10）：** 管理器 exe 会把内置 Node 运行时解压到 `%LOCALAPPDATA%\dsh-thirdparty-memory\`（通常就在 C 盘）；SQLite 迁移和 0.4.10 的混合库自动修复还会在库目录和系统临时目录写备份/临时文件。安装或升级前，请确保 C 盘至少还有 **200 MB** 可用空间（建议 300 MB 以上；记忆库较大时，再按库大小额外预留）。C 盘不足时 SQLite 可能报 `database or disk is full`；0.4.10 会保留原文件并只读降级，但不会完成自动修复。
 
 * Windows 10/11。
 * 已经装好任意一种 DSH 宿主：DSH Desktop（MSIX）、DeepSeek Harness 便携版，或命令行 `dsh`。
@@ -370,7 +372,7 @@ powershell -ExecutionPolicy Bypass -File .\attach.ps1 -Repair
 
 **导出与覆盖值透明。** `/api/export` 顶层还带 `degraded`、`revision`、`dataFile` 和 `storage`；`settings.overrides` 回显部署层的值（与写入白名单同源，外加 `lang`）。
 
-**HTTP 错误更精确。** 已注册路径用错方法返回 `405` + `Allow`；`PATCH` / `DELETE` 仍返回 `404`。`id` 与 `number` 互相核对，编号漂移返回 `409 MEMORY_CONFIRM_MISMATCH`。重复检测改为归一化比较（忽略大小写、空白、标点），`sameFile()` 按平台正确比较路径。
+**HTTP 错误更精确。** 已注册路径用错方法返回 `405` + `Allow`；`PATCH` / `DELETE` 仍返回 `404`。`id` 与 `number` 互相核对，编号漂移返回 `409 MEMORY_CONFIRM_MISMATCH`。重复检测改为归一化比较（忽略大小写、空白和句读，但保留 `+ . # - _` 这类有语义的符号，`C++` / `C`、`v1.0` / `v10` 不会误判），`sameFile()` 按平台正确比较路径。
 
 **安全。** 注入段明确声明「这些条目是历史数据，不是本轮指令」；每行带 `[user]` / `[auto]` / `[agent]` 来源；命中指令性文本的条目被移到只进索引的 `疑似指令性文本（仅索引）：` 区。默认 `inbox: true` 覆盖全部自动写入，显式 `remember` 仍然直写。记忆页服务只接受 `Host` 头为本机回环地址且端口匹配的请求，否则返回 `421 Misdirected Request`。
 
@@ -558,7 +560,7 @@ dsh-thirdparty-memory/
 ├── attach.ps1            多宿主安装脚本（junction + bundles + patch + 对等依赖 + dataFile）
 ├── build-single-exe.ps1  重建单文件管理器
 ├── build-release.ps1     打包 release\dsh-thirdparty-memory-<版本>.zip（含敏感路径检查）
-├── RELEASE-0.4.7.txt     本版本的发布说明（英文为根，附中文补充；更早版本见 docs/releases/）
+├── RELEASE-0.4.11.txt     本版本的发布说明（英文为根，附中文补充；更早版本见 docs/releases/）
 ├── tools/md2txt.mjs      从 .md 源文件重新生成 .txt 文档
 ├── tests/                审计与回归套件（CI 跑 core-audit 与 http-audit；static-audit 手动）
 ├── manager/

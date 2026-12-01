@@ -1,4 +1,4 @@
-﻿<#
+<#
   Package the release zip.
 
   Produces:
@@ -12,7 +12,7 @@
 
   Usage:
     powershell -ExecutionPolicy Bypass -File build-release.ps1
-    powershell -ExecutionPolicy Bypass -File build-release.ps1 -Version 0.4.7
+    powershell -ExecutionPolicy Bypass -File build-release.ps1 -Version 0.4.6
 #>
 [CmdletBinding()]
 param(
@@ -59,6 +59,7 @@ $files = @(
   "index.js",
   "core.js",
   "server.js",
+  "snapshot-store.js",
   "ui.html",
   "attach.ps1",
   "build-single-exe.ps1",

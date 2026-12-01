@@ -20,7 +20,7 @@
 > - 資料儲存：單一 SQLite 檔案，永不上雲。解除安裝 / 更換模型？帶走檔案，你的記憶就永生。
 
 ```
-版本     : 0.4.7（2026-11-13）· MIT · 非官方
+版本     : 0.4.11（2026-12-01）· MIT · 非官方
 支援平台 : DSH Desktop（MSIX）· DeepSeek Harness 可攜版（Electron）· 命令列 `dsh web`
 執行環境 : Node.js 18+（exe 自帶 Node 24；SQLite 儲存需要 `node:sqlite`，即 Node 22.5+）
 儲存方式 : 本機 SQLite（`node:sqlite` 內建，WAL 模式）—— 無伺服端、無雲端、無遙測
@@ -93,6 +93,8 @@ dsh-thirdparty-memory 走中間那條路：記憶先**分類**，注入前先**�
 ---
 
 ## 安裝
+
+> **C 槽空間需求（0.4.10）：** 管理器 exe 會把內建 Node 執行環境解壓到 `%LOCALAPPDATA%\dsh-thirdparty-memory\`（通常就在 C 槽）；SQLite 遷移和 0.4.10 的混合庫自動修復還會在庫目錄與系統暫存目錄寫備份/暫存檔。安裝或升級前，請確保 C 槽至少還有 **200 MB** 可用空間（建議 300 MB 以上；記憶庫較大時，再按庫大小額外預留）。C 槽不足時 SQLite 可能回報 `database or disk is full`；0.4.10 會保留原檔並只讀降級，但不會完成自動修復。
 
 ### 方式一：管理程式 exe（從 Releases 下載）
 
@@ -192,7 +194,7 @@ powershell -ExecutionPolicy Bypass -File .\attach.ps1 -RuntimeDir "C:\path\to\ds
 | `judgeMode` | `model` | `model` 由模型判斷該記什麼 · `rules` 內建正規表示式備援 · `off` 完全不自動記 |
 | `autoExtract` | `true` | 僅在 `judgeMode: rules` 時生效 |
 | `inbox` | `true` | **所有自動寫入**（外掛推斷的內容）都存成 pending、必須審核；`false` 直接寫為 active。明確的 `remember` 呼叫不受影響。 |
-| `injectMode` | `relevant` | `relevant` 依關鍵字挑選 · `all` 全量注入 |
+| `injectMode` | `relevant` | `relevant` 依關鍵字挑選 · `all` 全量注入（只受 `maxBytes` 預算約束，超出部分計入 `omitted`） |
 | `maxBytes` | `8192` | 注入位元組預算 |
 | `maxRelevant` | `6` | 每輪最多符合條目數 |
 | `perCluster` | `2` | 多話題時每個話題的條目數 |
@@ -299,7 +301,7 @@ Store/MSIX 版 DSH Desktop 裝完一重啟就崩，每次必崩。根因是 prof
 * **`settings.overrides` 回顯部署層。** 頁面寫入用的 `OVERRIDABLE_CONFIG_KEYS` 白名單（外加 `lang`）現在也拿來回讀，「實際會用到什麼設定」一目了然。
 * **已註冊路徑用錯方法回傳 `405` + `Allow`。** `PATCH` / `DELETE` 以及其它未知方法仍回傳 `404`。
 * **`id` 與 `number` 互相核對。** `update` / `delete` / `inbox` 同時接受兩者；若編號目前指向的條目 id 與提交的 id 不同，回傳 `409 MEMORY_CONFIRM_MISMATCH`（「編號已變化，請重新整理後重試」），不會改錯、刪錯記憶。
-* **去重改為歸一化比較。** `add` 用 `normalizeForDedupe()`（忽略大小寫、空白與標點）判斷重複，`Same  fact.` 和 `same fact` 視為同一條；其它地方仍用精確比較。
+* **去重改為歸一化比較。** `add` 用 `normalizeForDedupe()`（忽略大小寫、空白與句讀，但保留 `+ . # - _` 這類有語意的符號）判斷重複，`Same  fact.` 和 `same fact` 視為同一條，`C++` / `C`、`v1.0` / `v10` 不會被誤判為重複；其它地方仍用精確比較。
 * **`sameFile()` 分平台正確。** Windows 下統一分隔符並忽略大小寫，其它平台用正斜線、區分大小寫。
 
 ### UI

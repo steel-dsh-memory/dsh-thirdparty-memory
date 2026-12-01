@@ -1,0 +1,63 @@
+DSH Third-Party Long-Term Memory Plugin — Release 0.4.11
+=======================================================
+
+Released  : 2026-12-01
+Licence   : MIT
+Status    : unofficial third-party project, not affiliated with DeepSeek
+            or its official teams
+
+Scope
+-----
+Follow-up to the 0.4.10 storage audit. This release keeps the 0.4.8–0.4.10
+migration and launcher fixes, and closes the remaining audit findings around
+page/plugin backend selection, `judgeMode`, JSON serialization, `all` mode and
+dedupe correctness. No schema change and no automatic memory rewrite.
+
+Changes
+-------
+1. P1: the memory page and plugin share one backend.
+
+   A `memory.sqlite.format` marker records `json` or `sqlite`. When no SQLite
+   file exists, the page writes JSON first; a plugin with `node:sqlite` upgrades
+   that JSON once at startup. A runtime without `node:sqlite` that sees a
+   SQLite store degrades read-only instead of creating a second JSON library.
+
+2. P1: `judgeMode` is honored end to end.
+
+   `off` never auto-records, `model` leaves writes to explicit `remember`
+   calls, and only `rules` enables the regex fallback. The YAML layer, page
+   settings and `snapshot.effective` all agree.
+
+3. P1: failed migration stays visible and degraded.
+
+   The `.migrating` marker from 0.4.10 is preserved. A failed copy returns the
+   old JSON entries with `degraded` set; a completed migration with
+   `revision > 0` self-heals and clears the marker. No `unlink` of a database
+   another process may still hold.
+
+4. P2: JSON fallback writes are serialized.
+
+   JSON reads and writes use a cross-process `<dataFile>.lock`; atomic replace
+   retries `EPERM` / `EBUSY` / `EACCES`. Concurrent writers no longer lose
+   entries or crash on Windows file replacement.
+
+5. P2: `injectMode: all` is genuinely all.
+
+   The `maxEntries` slice is removed. The only limit is `maxBytes`, with
+   overflow reported as `omitted`. Page preview, dashboard and `/api/preview`
+   pass the same `all` flag as the real injection path.
+
+6. P3: dedupe keeps semantic symbols.
+
+   `normalizeForDedupe()` ignores case, whitespace and sentence punctuation but
+   preserves `+ . # - _`. `C++` / `C` and `v1.0` / `v10` are not duplicates;
+   `Use C++.` and `Use C++` still are.
+
+Verification performed on Windows 10/11, Node 22.23.2
+------------------------------------------------------
+- `tests/core-audit/run-all.mjs`: 12 files / 220 checks, 0 failed
+- `tests/http-audit.mjs`: 67/67
+- `tests/p2-regression.mjs`: all checks passed
+- Page → old runtime → page split probe: `A+B`, then `A+B+C`, no fork
+- 20k-entry migration failure probe: 3 reads degraded, 20,000 entries
+- JSON race probes: 4 writers → 100/100 and 2 writers → 50/50, zero lost

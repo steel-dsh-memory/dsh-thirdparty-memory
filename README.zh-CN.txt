@@ -20,7 +20,7 @@ DeepSeek Harness（DSH）的第三方长期记忆插件。 内部标识：dsh-th
   > - 核心理念：Never Trust the LLM. 记忆是用户的数字资产，不是模型的免费养料。
   > - 数据存储：单个 SQLite 文件，永不上云。卸载 / 更换模型？带走文件，你的记忆就永生。
 
-    版本     : 0.4.7（2026-11-13）· MIT · 非官方
+    版本     : 0.4.11（2026-12-01）· MIT · 非官方
     支持平台 : DSH Desktop（MSIX）· DeepSeek Harness 便携版（Electron）· 命令行 `dsh web`
     运行环境 : Node.js 18+（exe 自带 Node 24；SQLite 存储需要 `node:sqlite`，即 Node 22.5+）
     存储方式 : 本地 SQLite（`node:sqlite` 内置，WAL 模式）—— 无服务端、无云端、无遥测
@@ -121,6 +121,8 @@ persona 条目必须长什么样
 
 安装
 --
+
+  > C 盘空间要求（0.4.10）： 管理器 exe 会把内置 Node 运行时解压到 %LOCALAPPDATA%\dsh-thirdparty-memory\（通常就在 C 盘）；SQLite 迁移和 0.4.10 的混合库自动修复还会在库目录和系统临时目录写备份/临时文件。安装或升级前，请确保 C 盘至少还有 200 MB 可用空间（建议 300 MB 以上；记忆库较大时，再按库大小额外预留）。C 盘不足时 SQLite 可能报 database or disk is full；0.4.10 会保留原文件并只读降级，但不会完成自动修复。
 
 方式一：管理程序 exe（从 Releases 下载）
 
@@ -229,7 +231,7 @@ persona 条目必须长什么样
 
 * injectMode
     默认值: relevant
-    说明: relevant 按关键词选 · all 全量注入
+    说明: relevant 按关键词选 · all 全量注入（只受 maxBytes 预算约束，超出部分计入 omitted）
 
 * maxBytes
     默认值: 8192
@@ -378,7 +380,7 @@ Store/MSIX 版 DSH Desktop 装完一重启就崩，每次必崩。根因是 prof
 - settings.overrides 回显部署层。 页面写入用的 OVERRIDABLE_CONFIG_KEYS 白名单（外加 lang）现在也用于回读，「实际会用到什么配置」一目了然。
 - 已注册路径的方法用错返回 405 + Allow。 PATCH / DELETE 以及其它未知方法仍返回 404。
 - id 与 number 互相核对。 update / delete / inbox 同时接受两者；若编号当前指向的条目 id 与提交的 id 不同，返回 409 MEMORY_CONFIRM_MISMATCH（「编号已变化，请刷新后重试」），不会改错、删错记忆。
-- 去重改为归一化比较。 add 用 normalizeForDedupe()（忽略大小写、空白和标点）判断重复，Same  fact. 和 same fact 视为同一条；其它地方仍用精确比较。
+- 去重改为归一化比较。 add 用 normalizeForDedupe()（忽略大小写、空白和句读，但保留 + . # - _ 这类有语义的符号）判断重复，Same  fact. 和 same fact 视为同一条，C++ / C、v1.0 / v10 不会被误判为重复；其它地方仍用精确比较。
 - sameFile() 分平台正确。 Windows 下统一分隔符并忽略大小写，其它平台用正斜杠、区分大小写。
 
 UI

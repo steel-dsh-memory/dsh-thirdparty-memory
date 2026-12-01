@@ -4,6 +4,113 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.11] — 2026-12-01
+
+Follow-up to the 0.4.10 storage audit. No schema change and no memory-file
+rewrite: this release makes the page and plugin agree on one backend, finishes
+the pending configuration/serialization fixes, and leaves existing SQLite or
+JSON stores in place.
+
+### Fixed
+
+- **Page/plugin split during a Node fallback.** A `memory.sqlite.format` marker
+  now records whether the store is `json` or `sqlite`. The memory page writes
+  JSON first when no SQLite file exists; a plugin with `node:sqlite` upgrades
+  that JSON once at startup. An older runtime that sees a SQLite store without
+  `node:sqlite` degrades read-only instead of silently creating a second JSON
+  library.
+- **`judgeMode` is now a real configuration key.** `off` never auto-records,
+  `model` leaves writes to explicit `remember` calls, and only `rules` enables
+  the regex fallback. The YAML layer, the page settings layer, and
+  `snapshot.effective` all report the same value.
+- **Migration failure cannot leave a silent empty library.** The `.migrating`
+  guard from 0.4.10 is kept for the 20k-entry/concurrent-holder case; failed
+  copies stay `degraded` with the old JSON entries, and a completed migration
+  (`revision > 0`) self-heals and clears the marker.
+- **JSON fallback writes are serialized.** JSON reads and writes now use a
+  cross-process `<dataFile>.lock`; atomic replacement retries `EPERM` /
+  `EBUSY` / `EACCES` instead of dropping a concurrent write. This closes the
+  lost-update window that SQLite's revision counter already covered.
+- **`injectMode: all` is genuinely all.** The `maxEntries` slice is gone; the
+  only limit is the `maxBytes` budget, and overflow is counted in `omitted`.
+  The page preview, dashboard, and `/api/preview` now pass the same `all` flag
+  as the real injection path.
+- **Dedupe keeps semantic symbols.** `normalizeForDedupe()` still ignores case,
+  whitespace, and sentence punctuation, but preserves `+ . # - _`, so `C++`
+  and `C`, `v1.0` and `v10` are different facts. A trailing full stop is still
+  ignored (`Use C++.` equals `Use C++`).
+
+### Verified
+
+- `tests/core-audit/run-all.mjs`: 12 files / 220 checks.
+- `tests/http-audit.mjs`: 67/67.
+- `tests/p2-regression.mjs`: all checks passed.
+- Page → old runtime → page split probe now sees `A+B`, then `A+B+C`; no
+  `memory.sqlite` fork. JSON race probes finish with zero lost entries.
+
+## [0.4.10] — 2026-12-01
+
+### Fixed
+
+- **0.4.7 JSON-in-`.sqlite` hybrid no longer stays read-only.** When the
+  SQLite path contains a valid `{ entries: [...] }` JSON document left by the
+  old no-`node:sqlite` fallback, `loadStore` now backs up the original bytes,
+  materializes the JSON sibling, migrates it through the normal copy-only path,
+  and returns a writable SQLite store. A newer `.json` sibling wins so a
+  deliberately cleared library is not resurrected; corrupt/non-store bytes
+  still degrade read-only and remain byte-identical. The repair is protected
+  by a cross-process lock and rolls back the hybrid file on failure; if the
+  rollback itself cannot complete (for example a full disk), it returns a
+  read-only snapshot instead of letting SQLite open the JSON as an empty
+  database. The manager's snapshot helper also refuses a non-SQLite source,
+  so changing the store directory can no longer produce a silently empty
+  snapshot.
+- **Install/upgrade headroom.** The manager extracts its bundled Node runtime
+  into `%LOCALAPPDATA%` (normally C:), and SQLite migration/repair needs
+  temporary and backup space. Keep at least 200 MB free on C: (300 MB or more
+  recommended, plus room proportional to the memory file). If C: is full,
+  SQLite reports `database or disk is full`; 0.4.10 preserves the original
+  files and degrades to read-only, but does not complete the repair.
+
+## [0.4.9] — 2026-12-01
+
+### Fixed
+
+- **P1-4 residual — standalone page launchers now open the configured URL.**
+  `start-memory-page.vbs` asks `server.js --print-url` for the same
+  `pageHost`/`pagePort` resolved from `MEMORY_PAGE_*` or
+  `cordis.patch.yml`; the `.bat` wrappers no longer hard-code
+  `http://127.0.0.1:7891/`. When the server is bound to `0.0.0.0`/`::`, the
+  browser URL uses `127.0.0.1`. No memory file is opened by `--print-url`.
+
+## [0.4.8] — 2026-12-01
+
+Safety release for the 0.4.7 storage audit. No schema change, no memory-file
+migration; upgrading only replaces plugin code and the manager binary.
+
+### Fixed
+
+- **P1-1 — interrupted JSON→SQLite migration can no longer become a silent
+  empty library.** A `.migrating` marker is written before the database is
+  created; `read()` retries or returns `degraded` when the database is empty
+  with `revision=0` and old JSON is still present. Failed migrations no longer
+  `unlink` the database file, which also removes the POSIX-only concurrent
+  migration deletion.
+- **P1-2/P1-3 — Node <22.5 JSON fallback writes `memory.json`, not
+  `memory.sqlite`.** The fallback reads the JSON sibling first, then the legacy
+  plugin JSON; upgrading Node later migrates the JSON instead of opening a
+  “file is not a database” store. Existing JSON-at-`.sqlite` files are shown as
+  degraded instead of being overwritten.
+- **P1-4 — independent page launchers no longer replace a page serving another
+  store.** `sameFile()` canonicalizes `.json`/`.sqlite` aliases; a page with a
+  different `dataFile` causes the new process to exit instead of killing the
+  correct one. `server.js` also resolves `dataFile`/`pagePort` from
+  `cordis.patch.yml` when the launcher has no plugin environment.
+- **P1-5 — manager store migration uses a consistent SQLite snapshot.**
+  `ChangeStore()` now refuses to run while DSH still holds the database, then
+  uses `VACUUM INTO` + `quick_check` instead of copying the main file, WAL and
+  SHM independently. The source store is left untouched on failure.
+
 ## [0.4.7] — 2026-11-13
 
 Security and correctness release for the two P1 “load-bearing” findings and four

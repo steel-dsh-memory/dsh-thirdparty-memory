@@ -20,7 +20,7 @@ One master switch, automatic extraction, five kinds of memory, a review inbox, k
   > - Core belief: Never Trust the LLM. Memory is the user's digital asset, not free fodder for the model.
   > - Storage: a single SQLite file that never leaves your machine. Uninstall it, or switch models? Take the file with you — your memory lives on.
 
-    Version   : 0.4.7 (2026-11-13) · MIT · unofficial
+    Version   : 0.4.11 (2026-12-01) · MIT · unofficial
     Platforms : DSH Desktop (MSIX) · DeepSeek Harness portable (Electron) · CLI `dsh web`
     Runtime   : Node.js 18+ (the exe ships Node 24; SQLite storage needs `node:sqlite`, Node 22.5+)
     Storage   : local SQLite through the built-in `node:sqlite` (WAL) — no server, no cloud, no telemetry
@@ -143,6 +143,8 @@ If no scene and no quote come to mind, write nothing — an empty persona sectio
 Install
 -------
 
+  > C: drive space (0.4.10): The manager exe extracts its bundled Node runtime into %LOCALAPPDATA%\dsh-thirdparty-memory\ (normally on C:). SQLite migration and the 0.4.10 hybrid repair also write backups/temporary files in the store and system temp directories. Before installing or upgrading, keep at least 200 MB free on C: (300 MB or more recommended; add room proportional to the memory file if it is large). If C: is short on space, SQLite may report database or disk is full; 0.4.10 preserves the original files and degrades to read-only, but the automatic repair will not complete.
+
 1. Manager exe (from Releases)
 
 Download dsh-memory-manager.exe from the Releases (../../releases) page — it is not committed to this repository. It is a single unsigned file (~34 MB) that embeds the Node runtime; Windows SmartScreen may warn about it, and you can build it yourself with build-single-exe.ps1 if you prefer to compile the source. The first launch asks for the UI language (English / 简体中文 / 繁體中文), extracts the bundled runtime into %LOCALAPPDATA%\dsh-thirdparty-memory\, starts the memory page and opens it in your browser. A tray icon stays around:
@@ -259,7 +261,7 @@ Two layers, later wins: cordis.patch.yml (deployment) → memory page settings s
 
 * injectMode
     Default: relevant
-    Meaning: relevant = keyword-selected · all = everything
+    Meaning: relevant = keyword-selected · all = everything (bounded only by the maxBytes budget; overflow is reported as omitted)
 
 * maxBytes
     Default: 8192
@@ -449,7 +451,7 @@ Server semantics
   refused with 409 MEMORY_CONFIRM_MISMATCH ("编号已变化，请刷新后重试") instead of
   changing the wrong memory.
 - Duplicate detection is normalised. add compares
-  normalizeForDedupe() forms (case-, whitespace- and punctuation-insensitive),
+  normalizeForDedupe() forms (case-, whitespace- and sentence-punctuation-insensitive, but preserving semantic symbols such as + . # - _),
   so "Same  fact." and "same fact" are recognised as the same memory. The
   exact-equality behaviour used elsewhere is unchanged.
 - sameFile() is platform-correct. Windows path comparison normalises

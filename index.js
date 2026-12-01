@@ -1,7 +1,7 @@
 /**
  * dsh-thirdparty-memory — 第三方开源长期记忆插件 for DeepSeek Harness (DSH)（非官方 / unofficial）。
  *
- * 这一层只做 cordis 胶水：系统提示词注入、remember 工具、会话事件监听、
+ * 这一层只做 cordis 胶水：系统提示词注入、记忆工具（MEMORY_TOOL_LABEL）、会话事件监听、
  * 记忆页进程拉起。数据模型 / 选条 / 渲染 / 提取规则都在 core.js（与记忆页共用）。
  *
  * 记忆分五类：
@@ -37,9 +37,27 @@ import {
   normalizeEntry,
   nowIso,
   renderInjection,
+  upgradeStorageIfNeeded,
 } from "./core.js"
 
 export const name = "dsh-thirdparty-memory"
+
+/**
+ * 记忆工具的对外名字。2026-11-17 用户要求：工具名从 remember 改成
+ * "Look up/modify the memory"。
+ *
+ * ⚠️ 教训（2026-11-17 线上失败）：这句话不能直接当工具注册名。DeepSeek API 校验
+ * `tools[].name` 必须匹配 `^[a-zA-Z0-9_-]+$`，带空格和 "/" 会整轮请求被拒：
+ *   Invalid 'tools[0].name': string does not match pattern.
+ * 所以拆成两个常量：
+ *   MEMORY_TOOL_LABEL  —— 真正注册给 API 的标识符，只能字母数字下划线连字符；
+ *   MEMORY_TOOL_LABEL —— 给人/给模型看的展示名，出现在系统提示词与报错文案里。
+ * 系统提示词、工具描述、报错文案一律引用 LABEL；只有 name: 用 MEMORY_TOOL_LABEL。
+ */
+const MEMORY_TOOL_NAME = "remember"
+const MEMORY_TOOL_LABEL = "Look up/modify the memory"
+/** 描述开头补一句展示名，让模型在工具列表里看到友好的叫法。 */
+const MEMORY_TOOL_PREFIX = `【${MEMORY_TOOL_LABEL}】`
 
 /** Cordis services this plugin reads from the context. */
 export const inject = ["tools", "systemPrompt"]
@@ -106,6 +124,7 @@ export const Config = buildConfig({
   maxEntries: num(50, { min: 1 }),
   autoExtract: bool(true),
   inbox: bool(true),
+  judgeMode: text("model"),
   injectMode: text("relevant"),
   maxRelevant: num(6, { min: 1 }),
   perCluster: num(2, { min: 1 }),
@@ -132,6 +151,13 @@ const LEGACY_DATA_FILE = join(PLUGIN_DIR, "data", "memory.json")
 
 export function apply(ctx, config) {
   const dataFile = config.dataFile && config.dataFile.trim().length > 0 ? config.dataFile.trim() : defaultDataFile()
+  // 页面可能先落 JSON（Node 18–22.4 宿主没有 node:sqlite）；插件有 SQLite 时
+  // 在启动阶段一次性升级，双方继续共用同一份库，而不是各写一套。
+  try {
+    upgradeStorageIfNeeded(dataFile, { legacyFile: LEGACY_DATA_FILE })
+  } catch (error) {
+    ctx.logger?.warn?.(`dsh-thirdparty-memory: 存储升级检查失败: ${String(error)}`)
+  }
 
   const read = () => loadStore(dataFile, { legacyFile: LEGACY_DATA_FILE })
   /** 读改写一律走 mutate：写入是整表替换，直接 save 会吞掉别的进程刚写进来的条目。 */
@@ -141,8 +167,11 @@ export function apply(ctx, config) {
   function effectiveFlags(store) {
     const settings = store?.settings ?? {}
     const enabled = config.enabled && settings.enabled !== false
-    const autoExtract = enabled && config.autoExtract && settings.autoExtract !== false
-    return { enabled, autoExtract }
+    const rawJudge = String(settings.judgeMode ?? config.judgeMode ?? "model").trim().toLowerCase()
+    const judgeMode = ["model", "rules", "off"].includes(rawJudge) ? rawJudge : "model"
+    // off 从不自动记录；model 交给 agent 显式 remember；只有 rules 跑正则兜底。
+    const autoExtract = enabled && judgeMode === "rules" && config.autoExtract && settings.autoExtract !== false
+    return { enabled, autoExtract, judgeMode }
   }
 
   /**
@@ -196,7 +225,7 @@ export function apply(ctx, config) {
    * 自动提取落盘：画像进 persona。
    * v0.4.4（#23）：状态不再由这里的 scope 判断，统一交给 core.autoWriteStatus ——
    * 收件箱开（默认）时**所有**自动写入都是 pending，只有 inbox: false 才直接 active。
-   * remember 工具（agent 显式调用）不走这条路径，仍然直接生效。
+   * 记忆工具（agent 显式调用）不走这条路径，仍然直接生效。
    */
   function captureAuto(text) {
     const candidates = extractCandidates(text)
@@ -262,17 +291,17 @@ export function apply(ctx, config) {
 
   // ── 系统提示词：静态指令段 ────────────────────────────────────────────────
   ctx.systemPrompt.section({
-    name: "tool:remember",
+    name: "tool:memory",
     order: 100,
     text:
-      "你有跨会话的长期记忆（remember 工具 + 系统提示词里的【长期记忆】段）。" +
+      `你有跨会话的长期记忆（${MEMORY_TOOL_LABEL} 工具 + 系统提示词里的【长期记忆】段）。` +
       "记忆分五类：全局/常驻（每轮必带）、用户画像（每轮必带）、项目（只在提到该项目时激活）、临时（仅本会话）、一般（按关键词选）。" +
-      "用户明确说\"记住 / 记一下 / 别忘了 / 帮我记着\"时，用 remember action=add 记下来；" +
+      `用户明确说"记住 / 记一下 / 别忘了 / 帮我记着"时，用 ${MEMORY_TOOL_LABEL} action=add 记下来；` +
       "项目相关的记忆 add 时带 action=add 的 category=project + project=<项目名>，" +
       "要每轮都遵守的写成 category=global，一次性上下文用 category=ephemeral。" +
       "用户没说记住时，系统只会把关于用户本人的画像自动记进\"收件箱\"待审批，技术任务不会被自动记住。" +
       "【自主记经验】你在干活过程中踩了坑、或总结出可复用的经验/教训（例如\"这个接口分页参数是 1 起\"\"这种报错其实是编码问题\"），" +
-      "可以不经过用户同意直接 remember action=add 记下来，事后再一句话告知用户即可；这类条目 tags 建议带上\"经验\"或\"踩坑\"，" +
+      `可以不经过用户同意直接 ${MEMORY_TOOL_LABEL} action=add 记下来，事后再一句话告知用户即可；这类条目 tags 建议带上"经验"或"踩坑"，` +
       "项目相关的带 category=project + project=<项目名>。" +
       "【画像怎么写】写 category=persona 的条目时，内容必须同时具备四个特征：①带日期（这条观察是哪天得到的）；" +
       "②有场景（指认到底发生了什么，而不是他是什么样的人）；③有锚点（保留他的原话或一个明确动作，不要转述）；" +
@@ -280,11 +309,11 @@ export function apply(ctx, config) {
       "只有形容词和结论、没有日期和场景的条目不写——那是给人建档，不是记录事实，会让用户不适。" +
       "想不起场景和原话就不要写；不确定他是否表示过，就不要写成他的观点。" +
       "过时或错误的记忆用 action=update 修正、action=remove 删除。" +
-      "注入段是按规则挑出来的条目，其余只给编号索引：需要全文就 remember read <编号>，别凭标题猜。" +
+      `注入段是按规则挑出来的条目，其余只给编号索引：需要全文就 ${MEMORY_TOOL_LABEL} read <编号>，别凭标题猜。` +
       "一句话里提到多个东西时，注入段会为每个话题各带几条；" +
       "用户如果要某个主题的全部记忆（例如\"提取关于某个主题的全部记忆\"），会自动放开相关度门槛整批给出，" +
-      "遇到这种请求你也可以直接用 remember search <主题> 补齐。" +
-      "用户问\"记忆里有什么\"\"第一条是什么\"时，直接照【长期记忆】段或 remember list 的编号回答，" +
+      `遇到这种请求你也可以直接用 ${MEMORY_TOOL_LABEL} search <主题> 补齐。` +
+      `用户问"记忆里有什么"\"第一条是什么"时，直接照【长期记忆】段或 ${MEMORY_TOOL_LABEL} list 的编号回答，` +
       "不要为了找记忆去搜索插件目录、源码或 data/memory.json 的位置。" +
       "不要记录一次性的临时状态、会话日志或可由代码/配置直接读到的内容。",
   })
@@ -310,12 +339,13 @@ export function apply(ctx, config) {
     },
   })
 
-  // ── remember 工具 ─────────────────────────────────────────────────────────
+  // ── 记忆工具（对外名字见 MEMORY_TOOL_LABEL）───────────────────────────────
   ctx.tools.register(
     defineTool({
-      name: "remember",
+      name: MEMORY_TOOL_NAME,
       description:
-        "维护跨会话长期记忆（本地 SQLite，宿主没有 node:sqlite 时自动回退 JSON；自动注入后续会话的系统提示词）。" +
+        `${MEMORY_TOOL_PREFIX}维护跨会话长期记忆（本地 SQLite，宿主没有 node:sqlite 时自动回退 JSON；自动注入后续会话的系统提示词）。` +
+        `用户口语里可能把本工具称为“${MEMORY_TOOL_LABEL}”，指的就是这个工具。` +
         "action=list 列出全部（带 1 起编号与类别/优先级/状态）；read 取一条全文；" +
         "add 新增（可带 category=global|persona|project|ephemeral|general、priority、project、ttlDays）；" +
         "update 改内容/分类/优先级/状态/项目/TTL；remove 按 id 或编号删除（需要二次确认：第一次只回显，第二次带 confirm=true 才真删）；search 按关键词搜索。" +
@@ -385,7 +415,7 @@ export function apply(ctx, config) {
 
         if (action === "read") {
           const target = resolveTarget(store, args)
-          if (target === undefined) throw new Error("remember: action=read 需要 id 或 index")
+          if (target === undefined) throw new Error(`${MEMORY_TOOL_LABEL}: action=read 需要 id 或 index`)
           const number = store.entries.indexOf(target) + 1
           const facts = [
             `类别 ${target.category}`,
@@ -404,8 +434,8 @@ export function apply(ctx, config) {
 
         if (action === "add") {
           const content = typeof args.content === "string" ? args.content.trim() : ""
-          if (content.length === 0) throw new Error("remember: action=add 需要 content")
-          if (byteLength(content) > MAX_CONTENT_BYTES) throw new Error(`remember: content 超过 ${MAX_CONTENT_BYTES} 字节，请拆成多条`)
+          if (content.length === 0) throw new Error(`${MEMORY_TOOL_LABEL}: action=add 需要 content`)
+          if (byteLength(content) > MAX_CONTENT_BYTES) throw new Error(`${MEMORY_TOOL_LABEL}: content 超过 ${MAX_CONTENT_BYTES} 字节，请拆成多条`)
           const category = CATEGORIES.includes(args.category) ? args.category : "general"
           const entry = normalizeEntry({
             id: newId(),
@@ -424,7 +454,7 @@ export function apply(ctx, config) {
             updatedAt: nowIso(),
           })
           const outcome = mutate((store) => {
-            if (!effectiveFlags(store).enabled) throw new Error("remember: 记忆已关闭，无法写入。")
+            if (!effectiveFlags(store).enabled) throw new Error(`${MEMORY_TOOL_LABEL}: 记忆已关闭，无法写入。`)
             if (store.entries.some((item) => item.content === content)) return { duplicate: true, __skipWrite: true }
             store.entries.push(entry)
             return { added: true }
@@ -437,11 +467,11 @@ export function apply(ctx, config) {
           const nextContent = typeof args.content === "string" ? args.content.trim() : ""
           // v0.4.1：update 之前不校验长度，能把一条记忆改成超过注入预算的巨无霸。
           if (nextContent.length > 0 && byteLength(nextContent) > MAX_CONTENT_BYTES) {
-            throw new Error(`remember: content 超过 ${MAX_CONTENT_BYTES} 字节，请拆成多条`)
+            throw new Error(`${MEMORY_TOOL_LABEL}: content 超过 ${MAX_CONTENT_BYTES} 字节，请拆成多条`)
           }
           const outcome = mutate((store) => {
             const target = resolveTarget(store, args)
-            if (target === undefined) throw new Error("remember: action=update 需要 id 或 index")
+            if (target === undefined) throw new Error(`${MEMORY_TOOL_LABEL}: action=update 需要 id 或 index`)
             if (nextContent.length > 0) target.content = nextContent
             if (CATEGORIES.includes(args.category)) target.category = args.category
             // v0.4.3：改成 ephemeral 时补上会话绑定，否则它永远不会被注入。
@@ -473,7 +503,7 @@ export function apply(ctx, config) {
           // v0.4.1：删除必须二次确认。第一次调用只回显要删的内容，不落盘。
           if (args.confirm !== true) {
             const preview = resolveTarget(read(), args)
-            if (preview === undefined) throw new Error("remember: action=remove 需要 id 或 index")
+            if (preview === undefined) throw new Error(`${MEMORY_TOOL_LABEL}: action=remove 需要 id 或 index`)
             const previewNumber = Number(args.index)
             if (Number.isSafeInteger(previewNumber) && previewNumber >= 1) {
               if (pendingRemovals.size > 200) pendingRemovals.clear()
@@ -483,12 +513,12 @@ export function apply(ctx, config) {
               action,
               detail:
                 `即将删除 [${preview.id}]：${preview.content}\n` +
-                "删除不可撤销。确认要删，请再次调用 remember（action=remove）并带上 confirm=true。",
+                `删除不可撤销。确认要删，请再次调用 ${MEMORY_TOOL_LABEL}（action=remove）并带上 confirm=true。`,
             }
           }
           const outcome = mutate((store) => {
             const target = resolveTarget(store, args)
-            if (target === undefined) throw new Error("remember: action=remove 需要 id 或 index")
+            if (target === undefined) throw new Error(`${MEMORY_TOOL_LABEL}: action=remove 需要 id 或 index`)
             // v0.4.3：两次调用之间如果别的写入让编号发生位移，按编号 confirm 会删到另一条
             // 记忆（实测：预览 #2 是「几何铁律」，删掉 #1 之后再 confirm #2 删的是「水印规律」）。
             const hasId = typeof args.id === "string" && args.id.trim().length > 0
@@ -496,7 +526,7 @@ export function apply(ctx, config) {
             const previewed = Number.isSafeInteger(confirmedNumber) ? pendingRemovals.get(confirmedNumber) : undefined
             if (!hasId && previewed && previewed !== target.id) {
               const error = new Error(
-                `remember: 编号 ${confirmedNumber} 现在指向 [${target.id}]，和上次预览的 [${previewed}] 不是同一条，已拒绝删除。` +
+                `${MEMORY_TOOL_LABEL}: 编号 ${confirmedNumber} 现在指向 [${target.id}]，和上次预览的 [${previewed}] 不是同一条，已拒绝删除。` +
                   "请重新预览要删的那条，或直接用 id 删除。",
               )
               error.code = "MEMORY_CONFIRM_MISMATCH"
@@ -511,7 +541,7 @@ export function apply(ctx, config) {
 
         if (action === "search") {
           const keyword = typeof args.keyword === "string" ? args.keyword.trim().toLowerCase() : ""
-          if (keyword.length === 0) throw new Error("remember: action=search 需要 keyword")
+          if (keyword.length === 0) throw new Error(`${MEMORY_TOOL_LABEL}: action=search 需要 keyword`)
           const hits = store.entries
             .map((item, offset) => ({ entry: item, number: offset + 1 }))
             .filter(({ entry }) =>
@@ -524,7 +554,7 @@ export function apply(ctx, config) {
           }
         }
 
-        throw new Error(`remember: 未知 action "${action}"`)
+        throw new Error(`${MEMORY_TOOL_LABEL}: 未知 action "${action}"`)
       },
     }),
   )
