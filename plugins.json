@@ -1,0 +1,76 @@
+{
+  "format": 1,
+  "title": {
+    "en": "Steel DSH Plugins",
+    "zh-cn": "钢·DSH 插件"
+  },
+  "description": {
+    "en": "Unofficial plugins for DeepSeek Harness, published by steel-dsh-memory.",
+    "zh-cn": "steel-dsh-memory 发布的 DeepSeek Harness 非官方插件。"
+  },
+  "metadata": {
+    "categories": {
+      "memory": {
+        "title": {
+          "en": "Memory",
+          "zh-cn": "记忆"
+        }
+      }
+    },
+    "labels": {
+      "unofficial": {
+        "title": {
+          "en": "Unofficial",
+          "zh-cn": "非官方"
+        }
+      }
+    },
+    "sortKeys": {}
+  },
+  "plugins": [
+    {
+      "name": "dsh-thirdparty-memory",
+      "title": {
+        "en": "Long-term Memory",
+        "zh-cn": "长期记忆（第三方）"
+      },
+      "description": {
+        "en": "Local long-term memory for DeepSeek Harness: five memory kinds, relevance-filtered injection, a review inbox, and a SQLite store. Zero runtime dependencies. Unofficial.",
+        "zh-cn": "为 DeepSeek Harness 提供的本地长期记忆：五类记忆、按相关度注入、审批收件箱、SQLite 存储，零运行时依赖。非官方项目。"
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+CiAgPHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iNyIgZmlsbD0iIzA0MDYwYiIvPgogIDxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzM0ZjVjNSIgc3Ryb2tlLXdpZHRoPSIxLjciPgogICAgPGNpcmNsZSBjeD0iMTYiIGN5PSIxNiIgcj0iNC4yIiBvcGFjaXR5PSIwLjk1Ii8+CiAgICA8Y2lyY2xlIGN4PSI2LjQiIGN5PSI4LjYiIHI9IjIuMiIgb3BhY2l0eT0iMC43NSIvPgogICAgPGNpcmNsZSBjeD0iMjUuNiIgY3k9IjguNiIgcj0iMi4yIiBvcGFjaXR5PSIwLjc1Ii8+CiAgICA8Y2lyY2xlIGN4PSI2LjQiIGN5PSIyMy40IiByPSIyLjIiIG9wYWNpdHk9IjAuNzUiLz4KICAgIDxjaXJjbGUgY3g9IjI1LjYiIGN5PSIyMy40IiByPSIyLjIiIG9wYWNpdHk9IjAuNzUiLz4KICAgIDxwYXRoIGQ9Ik04LjIgMTAuMiAxMi44IDEzLjZNMjMuOCAxMC4yIDE5LjIgMTMuNk04LjIgMjEuOCAxMi44IDE4LjRNMjMuOCAyMS44IDE5LjIgMTguNCIgb3BhY2l0eT0iMC42Ii8+CiAgPC9nPgo8L3N2Zz4K",
+      "author": "steel-dsh-memory",
+      "homepage": "https://steel.dsh-memory.pages.dev",
+      "repository": {
+        "url": "https://github.com/steel-dsh-memory/dsh-thirdparty-memory"
+      },
+      "metadata": {
+        "category": "memory",
+        "keywords": [
+          "memory",
+          "long-term-memory",
+          "sqlite",
+          "dsh-plugin"
+        ],
+        "labels": [
+          "unofficial"
+        ],
+        "sortKeys": {}
+      },
+      "versions": [
+        {
+          "version": "0.4.11",
+          "publishTimestamp": 1796109135,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/steel-dsh-memory/dsh-thirdparty-memory",
+            "commit": "d30558b0a2eea19d71c87fb54f1fe06e4655328d"
+          },
+          "engines": {
+            "dsh": ">=0.2.0-rc.2 <0.3.0"
+          }
+        }
+      ]
+    }
+  ]
+}
