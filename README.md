@@ -96,7 +96,18 @@ If no scene and no quote come to mind, write nothing — an empty persona sectio
 
 > **C: drive space (0.4.10):** The manager exe extracts its bundled Node runtime into `%LOCALAPPDATA%\dsh-thirdparty-memory\` (normally on C:). SQLite migration and the 0.4.10 hybrid repair also write backups/temporary files in the store and system temp directories. Before installing or upgrading, keep at least **200 MB** free on C: (300 MB or more recommended; add room proportional to the memory file if it is large). If C: is short on space, SQLite may report `database or disk is full`; 0.4.10 preserves the original files and degrades to read-only, but the automatic repair will not complete.
 
-### 1. Manager exe (from Releases)
+### 1. DSH plugin market (Discover)
+
+The repository root carries a format-1 plugin market index (`plugins.json`), so the plugin can be installed from inside DSH without touching files:
+
+1. Open **Plugins → Discover**.
+2. Choose **Add index source**.
+3. Paste `https://cdn.jsdelivr.net/gh/steel-dsh-memory/dsh-thirdparty-memory@main/plugins.json` — or `https://raw.githubusercontent.com/steel-dsh-memory/dsh-thirdparty-memory/main/plugins.json` when the CDN is unreachable.
+4. Search for **Long-term Memory** and choose **Install**.
+
+The index pins each version to an exact Git commit, so DSH installs that release and nothing newer. A release is published by updating `plugins.json` in this repository; `@main` is cached by the CDN, while a pinned `@<commit>` URL is immediate.
+
+### 2. Manager exe (from Releases)
 
 Download `dsh-memory-manager.exe` from the [Releases](../../releases) page — it is not committed to this repository. It is a single **unsigned** file (~34 MB) that embeds the Node runtime; Windows SmartScreen may warn about it, and you can build it yourself with `build-single-exe.ps1` if you prefer to compile the source. The first launch asks for the UI language (English / 简体中文 / 繁體中文), extracts the bundled runtime into `%LOCALAPPDATA%\dsh-thirdparty-memory\`, starts the memory page and opens it in your browser. A tray icon stays around:
 
@@ -111,7 +122,7 @@ dsh-memory-manager.exe --store D:\dsh-mem  custom storage folder (rules below)
 dsh-memory-manager.exe --lang zh-CN        switch UI language
 ```
 
-### 2. Script
+### 3. Script
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\attach.ps1                 # all detected profiles
@@ -125,7 +136,7 @@ powershell -ExecutionPolicy Bypass -File .\attach.ps1 -RuntimeDir "C:\path\to\ds
 
 The script is idempotent (`[skip]` means "already fine"). It auto-detects every DSH home it can find (MSIX, portable, CLI), creates the junction, registers the bundle, writes the patch row and — with `-RuntimeDir` — points the plugin's `dsh-tools` peer at the host's copy. Without `-DataFile`, the script keeps whatever `dataFile` the patch already has — it no longer deletes that line, which used to move the store behind your back. `-Repair` only fixes manifests: it prints `fixed=… clean=… invalid=…` and exits.
 
-### 3. Manual (four steps)
+### 4. Manual (four steps)
 
 For a profile directory such as `%APPDATA%\com.yeagoo.dsh-desktop\harness\profiles\web`:
 

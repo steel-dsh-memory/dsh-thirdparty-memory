@@ -96,7 +96,18 @@ dsh-thirdparty-memory 走中间那条路：记忆先**分类**，注入前先**�
 
 > **C 盘空间要求（0.4.10）：** 管理器 exe 会把内置 Node 运行时解压到 `%LOCALAPPDATA%\dsh-thirdparty-memory\`（通常就在 C 盘）；SQLite 迁移和 0.4.10 的混合库自动修复还会在库目录和系统临时目录写备份/临时文件。安装或升级前，请确保 C 盘至少还有 **200 MB** 可用空间（建议 300 MB 以上；记忆库较大时，再按库大小额外预留）。C 盘不足时 SQLite 可能报 `database or disk is full`；0.4.10 会保留原文件并只读降级，但不会完成自动修复。
 
-### 方式一：管理程序 exe（从 Releases 下载）
+### 方式一：DSH 插件市场（Discover）
+
+仓库根目录带一份 format-1 的插件市场索引（`plugins.json`），所以可以直接在 DSH 里装，不用碰文件：
+
+1. 打开 **插件 → 发现**。
+2. 点 **添加索引源**。
+3. 粘贴 `https://cdn.jsdelivr.net/gh/steel-dsh-memory/dsh-thirdparty-memory@main/plugins.json` —— CDN 不通时用 `https://raw.githubusercontent.com/steel-dsh-memory/dsh-thirdparty-memory/main/plugins.json`。
+4. 搜索 **Long-term Memory**，点 **安装**。
+
+索引里每个版本都固定到确切的 Git commit，所以 DSH 装的就是那个发布版，不会多装别的。发新版只需要更新仓库里的 `plugins.json`；`@main` 有 CDN 缓存，写成 `@<commit>` 则立刻生效。
+
+### 方式二：管理程序 exe（从 Releases 下载）
 
 从 [Releases](../../releases) 页面下载 `dsh-memory-manager.exe` —— 它不在本仓库里。这是一个 **unsigned** 的单文件（约 34 MB），内嵌 Node 运行时；Windows SmartScreen 可能因此提示，你也可以用 `build-single-exe.ps1` 自己从源码编译。首次启动会问界面语言（English / 简体中文 / 繁體中文），把自带运行时解压到 `%LOCALAPPDATA%\dsh-thirdparty-memory\`，启动记忆页并在浏览器打开。之后托盘常驻：
 
@@ -111,7 +122,7 @@ dsh-memory-manager.exe --store D:\dsh-mem  自定义存储目录（规则见下�
 dsh-memory-manager.exe --lang zh-CN        切换界面语言
 ```
 
-### 方式二：脚本
+### 方式三：脚本
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\attach.ps1                 # 自动挂载所有检测到的 profile
@@ -125,7 +136,7 @@ powershell -ExecutionPolicy Bypass -File .\attach.ps1 -RuntimeDir "C:\path\to\ds
 
 脚本是幂等的（`[skip]` 表示「已经是对的」）。它会自动探测所有能找到的 DSH home（MSIX / 便携版 / 命令行），建 junction、注册 bundle、写 patch 行；带 `-RuntimeDir` 时还会把插件的 `dsh-tools` peer 指到宿主那份。不传 `-DataFile` 时，脚本会保留 patch 里已有的 `dataFile` —— 它不再删掉那一行（以前删掉等于偷偷换了记忆位置）。`-Repair` 只修清单：打印 `fixed=… clean=… invalid=…` 后直接退出。
 
-### 方式三：手工四步
+### 方式四：手工四步
 
 以 `%APPDATA%\com.yeagoo.dsh-desktop\harness\profiles\web` 这类 profile 目录为例：
 
