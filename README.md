@@ -588,6 +588,10 @@ Loopback only. The `Host` header must name a loopback address (or the configured
 **Never Trust the LLM** is a design rule here, not a slogan. The memory page is a
 local administrative surface, and the injected section is untrusted data.
 
+**Keep the plugin up to date.** Security fixes are shipped only in the latest
+release; older releases do not receive patches. Update to the latest plugin
+release to get security fixes.
+
 ### The injected section is data, not instructions
 
 * The 【long-term memory】 section opens with an explicit statement that its
@@ -644,9 +648,15 @@ Everything stays in one local SQLite database (plus its WAL side files). No netw
 
 | Host | Status |
 | --- | --- |
-| DSH Desktop (MSIX, desktop 0.2.x) | tested |
-| DeepSeek Harness portable (Electron) | tested (`remember list` / `search` verified) |
+| DSH Desktop (MSIX, desktop 0.2.x) | below the 0.3.0 minimum — the host shows a compatibility warning |
+| DeepSeek Harness portable (Electron, 0.3.0-rc.2 – 11.x) | tested (`remember list` / `search` verified); declared compatible |
 | CLI `dsh web` | composition verified via `--dump-config` |
+
+> **Minimum runtime: DSH 0.3.0.** `package.json` declares
+> `engines.dsh: ">=0.3.0-0 <12.0.0-0"` (and the matching `@deepseek-ai/dsh-tools`
+> peer range). DSH versions below 0.3.0 trigger the host's **compatibility
+> warning** and are not loaded; 0.3.0-rc.2 through 11.x are accepted. Always
+> update to the latest plugin release to receive security fixes.
 
 Storage needs `node:sqlite` (Node 22.5+). On an older host runtime the plugin automatically falls back to JSON storage and keeps working; only vector retrieval is unavailable.
 

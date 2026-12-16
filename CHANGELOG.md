@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **DSH compatibility declaration.** `package.json` now declares the host
+  requirement through `engines.dsh` (`>=0.3.0-0 <12.0.0-0`) and the
+  `@deepseek-ai/dsh-tools` peer range matches it. DSH runtimes below 0.3.0 now
+  trigger the host's compatibility warning and are not loaded; DSH 0.3.0-rc.2
+  through 11.x are accepted.
+- **Security update notice.** README and SECURITY now recommend updating to the
+  latest release to receive security patches.
+
 ## [0.4.11] — 2026-12-01
 
 Follow-up to the 0.4.10 storage audit. No schema change and no memory-file

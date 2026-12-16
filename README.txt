@@ -145,7 +145,18 @@ Install
 
   > C: drive space (0.4.10): The manager exe extracts its bundled Node runtime into %LOCALAPPDATA%\dsh-thirdparty-memory\ (normally on C:). SQLite migration and the 0.4.10 hybrid repair also write backups/temporary files in the store and system temp directories. Before installing or upgrading, keep at least 200 MB free on C: (300 MB or more recommended; add room proportional to the memory file if it is large). If C: is short on space, SQLite may report database or disk is full; 0.4.10 preserves the original files and degrades to read-only, but the automatic repair will not complete.
 
-1. Manager exe (from Releases)
+1. DSH plugin market (Discover)
+
+The repository root carries a format-1 plugin market index (plugins.json), so the plugin can be installed from inside DSH without touching files:
+
+1. Open Plugins → Discover.
+2. Choose Add index source.
+3. Paste https://cdn.jsdelivr.net/gh/steel-dsh-memory/dsh-thirdparty-memory@main/plugins.json — or https://raw.githubusercontent.com/steel-dsh-memory/dsh-thirdparty-memory/main/plugins.json when the CDN is unreachable.
+4. Search for Long-term Memory and choose Install.
+
+The index pins each version to an exact Git commit, so DSH installs that release and nothing newer. A release is published by updating plugins.json in this repository; @main is cached by the CDN, while a pinned @<commit> URL is immediate.
+
+2. Manager exe (from Releases)
 
 Download dsh-memory-manager.exe from the Releases (../../releases) page — it is not committed to this repository. It is a single unsigned file (~34 MB) that embeds the Node runtime; Windows SmartScreen may warn about it, and you can build it yourself with build-single-exe.ps1 if you prefer to compile the source. The first launch asks for the UI language (English / 简体中文 / 繁體中文), extracts the bundled runtime into %LOCALAPPDATA%\dsh-thirdparty-memory\, starts the memory page and opens it in your browser. A tray icon stays around:
 
@@ -158,7 +169,7 @@ Open memory page · Copy address · Storage location… · Open storage folder �
     dsh-memory-manager.exe --store D:\dsh-mem  custom storage folder (rules below)
     dsh-memory-manager.exe --lang zh-CN        switch UI language
 
-2. Script
+3. Script
 
     powershell -ExecutionPolicy Bypass -File .\attach.ps1                 # all detected profiles
     powershell -ExecutionPolicy Bypass -File .\attach.ps1 -CreateWeb      # create a missing web profile too
@@ -170,7 +181,7 @@ Open memory page · Copy address · Storage location… · Open storage folder �
 
 The script is idempotent ([skip] means "already fine"). It auto-detects every DSH home it can find (MSIX, portable, CLI), creates the junction, registers the bundle, writes the patch row and — with -RuntimeDir — points the plugin's dsh-tools peer at the host's copy. Without -DataFile, the script keeps whatever dataFile the patch already has — it no longer deletes that line, which used to move the store behind your back. -Repair only fixes manifests: it prints fixed=… clean=… invalid=… and exits.
 
-3. Manual (four steps)
+4. Manual (four steps)
 
 For a profile directory such as %APPDATA%\com.yeagoo.dsh-desktop\harness\profiles\web:
 
@@ -748,6 +759,10 @@ Security
 Never Trust the LLM is a design rule here, not a slogan. The memory page is a
 local administrative surface, and the injected section is untrusted data.
 
+Keep the plugin up to date. Security fixes are shipped only in the latest
+release; older releases do not receive patches. Update to the latest plugin
+release to get security fixes.
+
 The injected section is data, not instructions
 
 - The 【long-term memory】 section opens with an explicit statement that its
@@ -804,11 +819,20 @@ Everything stays in one local SQLite database (plus its WAL side files). No netw
 Compatibility
 -------------
 
-Host                                  Status
---------------------------------------------
-DSH Desktop (MSIX, desktop 0.2.x)     tested
-DeepSeek Harness portable (Electron)  tested (remember list / search verified)
-CLI dsh web                           composition verified via --dump-config
+* DSH Desktop (MSIX, desktop 0.2.x)
+    Status: below the 0.3.0 minimum — the host shows a compatibility warning
+
+* DeepSeek Harness portable (Electron, 0.3.0-rc.2 – 11.x)
+    Status: tested (remember list / search verified); declared compatible
+
+* CLI dsh web
+    Status: composition verified via --dump-config
+
+  > Minimum runtime: DSH 0.3.0. package.json declares
+  > engines.dsh: ">=0.3.0-0 <12.0.0-0" (and the matching @deepseek-ai/dsh-tools
+  > peer range). DSH versions below 0.3.0 trigger the host's **compatibility
+  > warning** and are not loaded; 0.3.0-rc.2 through 11.x are accepted. Always
+  > update to the latest plugin release to receive security fixes.
 
 Storage needs node:sqlite (Node 22.5+). On an older host runtime the plugin automatically falls back to JSON storage and keeps working; only vector retrieval is unavailable.
 
