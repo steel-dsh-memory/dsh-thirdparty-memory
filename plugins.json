@@ -35,10 +35,10 @@
         "zh-cn": "长期记忆（第三方）"
       },
       "description": {
-        "en": "Local long-term memory for DeepSeek Harness: five memory kinds, relevance-filtered injection, a review inbox, and a SQLite store. Zero runtime dependencies. Unofficial.",
-        "zh-cn": "为 DeepSeek Harness 提供的本地长期记忆：五类记忆、按相关度注入、审批收件箱、SQLite 存储，零运行时依赖。非官方项目。"
+        "en": "Local long-term memory for DeepSeek Harness: five memory kinds, relevance-filtered injection, a review inbox, a native Memory page in Settings, and a SQLite store. Zero runtime dependencies. Unofficial.",
+        "zh-cn": "为 DeepSeek Harness 提供的本地长期记忆：五类记忆、按相关度注入、审批收件箱、设置里的原生「记忆」页，以及 SQLite 存储。零运行时依赖。非官方项目。"
       },
-      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+CiAgPHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iNyIgZmlsbD0iIzA0MDYwYiIvPgogIDxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzM0ZjVjNSIgc3Ryb2tlLXdpZHRoPSIxLjciPgogICAgPGNpcmNsZSBjeD0iMTYiIGN5PSIxNiIgcj0iNC4yIiBvcGFjaXR5PSIwLjk1Ii8+CiAgICA8Y2lyY2xlIGN4PSI2LjQiIGN5PSI4LjYiIHI9IjIuMiIgb3BhY2l0eT0iMC43NSIvPgogICAgPGNpcmNsZSBjeD0iMjUuNiIgY3k9IjguNiIgcj0iMi4yIiBvcGFjaXR5PSIwLjc1Ii8+CiAgICA8Y2lyY2xlIGN4PSI2LjQiIGN5PSIyMy40IiByPSIyLjIiIG9wYWNpdHk9IjAuNzUiLz4KICAgIDxjaXJjbGUgY3g9IjI1LjYiIGN5PSIyMy40IiByPSIyLjIiIG9wYWNpdHk9IjAuNzUiLz4KICAgIDxwYXRoIGQ9Ik04LjIgMTAuMiAxMi44IDEzLjZNMjMuOCAxMC4yIDE5LjIgMTMuNk04LjIgMjEuOCAxMi44IDE4LjRNMjMuOCAyMS44IDE5LjIgMTguNCIgb3BhY2l0eT0iMC42Ii8+CiAgPC9nPgo8L3N2Zz4K",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkxvbmctdGVybSBtZW1vcnkiPgogIDxyZWN0IHg9IjIiIHk9IjIiIHdpZHRoPSI2MCIgaGVpZ2h0PSI2MCIgcng9IjE0IiBmaWxsPSIjMWY2ZmViIi8+CiAgPGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjIuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBvcGFjaXR5PSIwLjU1Ij4KICAgIDxwYXRoIGQ9Ik0yMiAyMiBMNDIgMzIiLz4KICAgIDxwYXRoIGQ9Ik0yMiA0MiBMNDIgMzIiLz4KICAgIDxwYXRoIGQ9Ik0yMiAyMiBMMjIgNDIiLz4KICA8L2c+CiAgPGcgZmlsbD0iI2ZmZmZmZiI+CiAgICA8Y2lyY2xlIGN4PSI0MiIgY3k9IjMyIiByPSI2Ii8+CiAgICA8Y2lyY2xlIGN4PSIyMiIgY3k9IjIyIiByPSI0LjQiLz4KICAgIDxjaXJjbGUgY3g9IjIyIiBjeT0iNDIiIHI9IjQuNCIvPgogIDwvZz4KICA8Y2lyY2xlIGN4PSI0MiIgY3k9IjMyIiByPSIyLjIiIGZpbGw9IiMxZjZmZWIiLz4KPC9zdmc+Cg==",
       "author": "steel-dsh-memory",
       "homepage": "https://steel.dsh-memory.pages.dev",
       "repository": {
@@ -50,7 +50,10 @@
           "memory",
           "long-term-memory",
           "sqlite",
-          "dsh-plugin"
+          "dsh-plugin",
+          "settings-page",
+          "native-memory-page",
+          "memory-settings"
         ],
         "labels": [
           "unofficial"
