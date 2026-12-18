@@ -69,6 +69,18 @@
           "engines": {
             "dsh": ">=0.2.0-rc.2 <0.3.0"
           }
+        },
+        {
+          "version": "0.5.0",
+          "publishTimestamp": 1797593956,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/steel-dsh-memory/dsh-thirdparty-memory",
+            "commit": "967acc56e847b79128f005bf835f86fbffaa6665"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-0 <0.11.0-0"
+          }
         }
       ]
     }
