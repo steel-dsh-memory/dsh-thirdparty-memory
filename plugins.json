@@ -76,7 +76,7 @@
           "source": {
             "type": "git",
             "url": "https://github.com/steel-dsh-memory/dsh-thirdparty-memory",
-            "commit": "967acc56e847b79128f005bf835f86fbffaa6665"
+            "commit": "7348ca0d928bdfacd90254ed1bdc516199eaa58a"
           },
           "engines": {
             "dsh": ">=0.3.0-0 <0.11.0-0"
