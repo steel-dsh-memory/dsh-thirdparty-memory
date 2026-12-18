@@ -19,6 +19,7 @@ import { existsSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { defineTool } from "@deepseek-ai/dsh-tools"
+import { registerMemoryApi } from "./web-api.js"
 import {
   CATEGORIES,
   MAX_CONTENT_BYTES,
@@ -289,11 +290,38 @@ export function apply(ctx, config) {
   }
   startPageServer()
 
+  // ── 启动链第 2 环：独立快照 ──────────────────────────────────────────────
+  // DSH 一启动就把记忆库快照一份，排在记忆页之后；脚本内部按日期去重，一天最多一份。
+  // 跑在 DSH 自带的 Electron-node 里，不依赖外部运行时；失败只记 warn，不影响插件。
+  function runStartupSnapshot() {
+    const snapshotDir = join(PLUGIN_DIR, "..", "memory-backup")
+    const snapshotScript = join(snapshotDir, "snapshot.mjs")
+    if (!existsSync(snapshotScript)) return
+    try {
+      const child = spawn(process.execPath, [snapshotScript], {
+        detached: true,
+        stdio: "ignore",
+        windowsHide: true,
+        cwd: snapshotDir,
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+      })
+      child.on("error", (error) => ctx.logger?.warn?.(`dsh-thirdparty-memory: 启动快照失败: ${String(error)}`))
+      child.unref()
+    } catch (error) {
+      ctx.logger?.warn?.(`dsh-thirdparty-memory: 启动快照失败: ${String(error)}`)
+    }
+  }
+  runStartupSnapshot()
+
   // ── 系统提示词：静态指令段 ────────────────────────────────────────────────
   ctx.systemPrompt.section({
     name: "tool:memory",
     order: 100,
-    text:
+    // 关闭时这段说明也必须是空的：否则模型仍会以为自己手里有一套记忆能力，
+    // 进而去调工具、去猜测内容。section 每轮重新求值，返回空会真正换成空。
+    text: () => {
+      if (!effectiveFlags(read()).enabled) return ""
+      return (
       `你有跨会话的长期记忆（${MEMORY_TOOL_LABEL} 工具 + 系统提示词里的【长期记忆】段）。` +
       "记忆分五类：全局/常驻（每轮必带）、用户画像（每轮必带）、项目（只在提到该项目时激活）、临时（仅本会话）、一般（按关键词选）。" +
       `用户明确说"记住 / 记一下 / 别忘了 / 帮我记着"时，用 ${MEMORY_TOOL_LABEL} action=add 记下来；` +
@@ -315,7 +343,9 @@ export function apply(ctx, config) {
       `遇到这种请求你也可以直接用 ${MEMORY_TOOL_LABEL} search <主题> 补齐。` +
       `用户问"记忆里有什么"\"第一条是什么"时，直接照【长期记忆】段或 ${MEMORY_TOOL_LABEL} list 的编号回答，` +
       "不要为了找记忆去搜索插件目录、源码或 data/memory.json 的位置。" +
-      "不要记录一次性的临时状态、会话日志或可由代码/配置直接读到的内容。",
+      "不要记录一次性的临时状态、会话日志或可由代码/配置直接读到的内容。"
+      )
+    },
   })
 
   // ── 系统提示词：动态记忆上下文 ────────────────────────────────────────────
@@ -324,7 +354,15 @@ export function apply(ctx, config) {
     order: 95,
     text: (assembleContext) => {
       const store = read()
-      if (!effectiveFlags(store).enabled) return ""
+      // 关闭时必须给出一条明确文本，而不是空串。
+      //
+      // 为什么返回空串不够（2026-12-14 实测）：PromptContext 是以「用户角色快照」进
+      // 会话历史的，空文本只表示"本次不贡献内容"，并不会把之前已经写进历史的注入段
+      // 抹掉 —— 结果是用户关掉记忆后，模型仍然看得见上一份快照里的记忆条目。
+      // 返回一句"已关闭"，才会产生一次新快照，把"模型现在该看到什么"覆盖成关闭状态。
+      if (!effectiveFlags(store).enabled) {
+        return `【长期记忆】已关闭：用户关掉了长期记忆，本次没有任何记忆被注入。不要读取、引用、补全或猜测记忆内容，也不要把下面可能残留的旧快照当作有效记忆；需要时请让用户打开「设置 → 记忆」。\n`
+      }
       // 记忆页里调的参数写在 settings，这里合并进配置层（白名单键）。
       const effectiveConfig = mergeConfig(config, store.settings)
       // v0.4.3：按本次 assembly 所属会话取「本轮提问」，不再用全进程共享的单值。
@@ -392,6 +430,19 @@ export function apply(ctx, config) {
         // 比用「最近一条用户消息的会话」更准（并行子代理不会把它带偏）。
         const execSessionId = String(exec?.agent?.session?.id ?? "")
         const store = read()
+
+        // 总开关关闭 = 模型不该通过任何 action 看到或改动记忆内容。
+        // 以前只有 add 拦了，list / read / search / update / remove 照样能读能改 ——
+        // 实测关闭状态下 list 仍能拿到整库，等于「关了但模型还知道」。
+        // 这里在入口统一拦死：不读盘、不回显、不落盘。
+        if (!effectiveFlags(store).enabled) {
+          return {
+            action,
+            detail:
+              "记忆已关闭：用户关掉了长期记忆，本次调用不读取、不返回、也不写入任何记忆内容。" +
+              "需要时请让用户打开「设置 → 记忆」里的「启用记忆」。",
+          }
+        }
 
         // 编号 = 在库里的全局序号（1 起），与注入段、记忆页完全一致。
         // v0.4.1 修正：之前 search 传的是"命中数组的下标"，用户照着编号 read 会读错条目。
@@ -592,5 +643,28 @@ export function apply(ctx, config) {
     } catch {
       /* 该版本没有这个事件名：忽略。 */
     }
+  }
+
+  // ── DSH 同源接口：设置面板里的「记忆」页通过它读写记忆库 ──────────────────
+  // webServer 是可选服务（CLI / 老宿主可能没有），所以用 ctx.get 软取：取不到就
+  // 只是没有设置页数据源，工具与提示词注入照常工作，不能因此让插件加载失败。
+  try {
+    const webServer = typeof ctx.get === "function" ? ctx.get("webServer") : undefined
+    if (webServer && typeof webServer.register === "function") {
+      ctx.effect(
+        () =>
+          registerMemoryApi(webServer, {
+            dataFile,
+            legacyFile: LEGACY_DATA_FILE,
+            config: () => config,
+            flags: effectiveFlags,
+            read,
+            mutate,
+          }),
+        "dsh-thirdparty-memory: settings panel api",
+      )
+    }
+  } catch (error) {
+    ctx.logger?.warn?.(`dsh-thirdparty-memory: 设置面板接口注册失败（不影响记忆功能）: ${String(error)}`)
   }
 }

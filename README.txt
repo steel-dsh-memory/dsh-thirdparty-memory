@@ -20,7 +20,7 @@ One master switch, automatic extraction, five kinds of memory, a review inbox, k
   > - Core belief: Never Trust the LLM. Memory is the user's digital asset, not free fodder for the model.
   > - Storage: a single SQLite file that never leaves your machine. Uninstall it, or switch models? Take the file with you — your memory lives on.
 
-    Version   : 0.4.11 (2026-12-01) · MIT · unofficial
+    Version   : 0.5.0 (2026-12-18) · MIT · unofficial
     Platforms : DSH Desktop (MSIX) · DeepSeek Harness portable (Electron) · CLI `dsh web`
     Runtime   : Node.js 18+ (the exe ships Node 24; SQLite storage needs `node:sqlite`, Node 22.5+)
     Storage   : local SQLite through the built-in `node:sqlite` (WAL) — no server, no cloud, no telemetry
@@ -70,6 +70,9 @@ Features
 
 * Prompt preview
     One click shows the exact text that would be injected into a new chat.
+
+* Native Memory settings page
+    Manage entries, approve the inbox and switch memory on or off from DSH Settings → Memory. Same-origin Host API — no extra port or server.
 
 * Single-file manager
     dsh-memory-manager.exe (~34 MB, unsigned, distributed through GitHub Releases) embeds Node + everything; double-click, tray icon, no URL to remember.
@@ -144,6 +147,25 @@ Install
 -------
 
   > C: drive space (0.4.10): The manager exe extracts its bundled Node runtime into %LOCALAPPDATA%\dsh-thirdparty-memory\ (normally on C:). SQLite migration and the 0.4.10 hybrid repair also write backups/temporary files in the store and system temp directories. Before installing or upgrading, keep at least 200 MB free on C: (300 MB or more recommended; add room proportional to the memory file if it is large). If C: is short on space, SQLite may report database or disk is full; 0.4.10 preserves the original files and degrades to read-only, but the automatic repair will not complete.
+
+  > Before installing, check whether you already have another memory plugin of the same kind, or one that works in a similar way. Running both may cause conflicts or leave you with two entirely separate memory stores. If you want to migrate your memories, you can send the following prompt:
+
+    Please compile a "summary of memories about me" so I can take it to another AI assistant and keep using it.
+    Keep only information I have explicitly said or confirmed that is useful for helping me in the future. Do not guess my identity, history or preferences from the questions I asked, and do not treat your suggestions, hypothetical cases or other people's experiences as facts about me.
+    Organise the summary by the following categories, omitting any category with no content:
+    1. Personal background
+    2. Long-term interests and preferences
+    3. Useful relationship context
+    4. Ongoing projects and plans
+    5. Answer preferences and constraints I have explicitly asked you to keep following
+    
+    Do not pad the list or repeat yourself. Refer to me as "the user" in each item, and keep the necessary conditions, dates and scope; a one-off request must not be written up as a long-term preference. Mark information that may be outdated as "to be confirmed"; omit anything with no basis; if a conflict cannot be resolved, keep both sides instead of choosing one yourself. Omit sensitive information by default, and never output passwords, keys or other credentials.
+    
+    Please output directly in this format:
+    Access scope: which memories or conversations you actually read, and any access limitations. Do not claim this is all memory.
+    [Category name]
+    - The user ... (note scope, date or "to be confirmed" where necessary)
+    Source platform: the name of the current platform, or "unknown" if unsure.
 
 1. DSH plugin market (Discover)
 
@@ -822,16 +844,16 @@ Compatibility
 * DSH Desktop (MSIX, desktop 0.2.x)
     Status: below the 0.3.0 minimum — the host shows a compatibility warning
 
-* DeepSeek Harness portable (Electron, 0.3.0-rc.2 – 11.x)
-    Status: tested (remember list / search verified); declared compatible
+* DeepSeek Harness portable (Electron, 0.3.0-rc.2 – 0.10.x)
+    Status: 0.3–0.10 declared compatible; 0.5.0 tested on 0.3.0-rc.3
 
 * CLI dsh web
     Status: composition verified via --dump-config
 
-  > Minimum runtime: DSH 0.3.0. package.json declares
-  > engines.dsh: ">=0.3.0-0 <12.0.0-0" (and the matching @deepseek-ai/dsh-tools
-  > peer range). DSH versions below 0.3.0 trigger the host's **compatibility
-  > warning** and are not loaded; 0.3.0-rc.2 through 11.x are accepted. Always
+  > Supported range: DSH 0.3 – 0.10. package.json declares
+  > engines.dsh: ">=0.3.0-0 <0.11.0-0" (and the matching @deepseek-ai/dsh-tools
+  > peer range). DSH versions below 0.3.0 or at 0.11.0 and above trigger the host's
+  > compatibility warning and are not loaded; 0.3.0-rc.2 through 0.10.x are accepted. Always
   > update to the latest plugin release to receive security fixes.
 
 Storage needs node:sqlite (Node 22.5+). On an older host runtime the plugin automatically falls back to JSON storage and keeps working; only vector retrieval is unavailable.

@@ -1,0 +1,71 @@
+DSH Third-Party Long-Term Memory Plugin — Release 0.5.0
+=======================================================
+
+Released  : 2026-12-18
+Licence   : MIT
+Status    : unofficial third-party project, not affiliated with DeepSeek
+            or its official teams
+
+Scope
+-----
+0.5.0 adds a native Memory settings page inside DSH, makes the master off
+switch hide memory completely from the model, and publishes an explicit DSH
+compatibility declaration for the 0.3–0.10 line.
+
+Changes
+-------
+1. Native Memory settings page.
+
+   A new client entry (`./client`) registers a Memory page under DSH Settings
+   through the `settings.section` slot. Its same-origin Host API (`web-api.js`)
+   uses the optional `webServer` service, so no extra port or separate server
+   is needed. When `webServer` is unavailable, the `remember` tool and prompt
+   injection still work. The page ships with `locale/en.json`,
+   `locale/zh.json`, `icon.svg` and `docs/DETAIL.md`.
+
+2. A real off switch.
+
+   With the master switch off, prompt injection now emits an explicit
+   "disabled" notice instead of an empty string, superseding any snapshot
+   already in session history. Every `remember` action is refused at the entry
+   point, not only `add`.
+
+3. Optional startup snapshot.
+
+   On startup the plugin runs `../memory-backup/snapshot.mjs` when present,
+   detached and with output discarded. A missing script or launch failure only
+   logs a warning.
+
+4. DSH compatibility declaration.
+
+   package.json: engines.dsh = ">=0.3.0-0 <0.11.0-0"
+                peerDependencies["@deepseek-ai/dsh-tools"] = ">=0.3.0-0 <0.11.0-0"
+
+   DSH 0.3 through 0.10 (including 0.3.0-rc.2) is accepted. Versions below
+   0.3.0 and 0.11.0 or newer are refused by the host compatibility gate.
+   0.5.0 was tested on DSH 0.3.0-rc.3.
+
+5. Security update notice and documentation.
+
+   README (en / zh-CN / zh-TW) and SECURITY recommend updating to the latest
+   release for security patches.
+
+   Before installing, check whether another memory plugin of the same kind,
+   or one that works in a similar way, is already active: the two may
+   conflict or create two entirely separate memory stores. README includes a
+   ready-to-send prompt for migrating memories to another assistant. It asks
+   for an evidence-based summary, records the access scope and source platform,
+   and sets no limit on the number of items or words.
+
+Verification performed on Windows, DSH 0.3.0-rc.3
+------------------------------------------------
+- `node --check` on core.js, index.js, server.js, snapshot-store.js, client.js,
+  web-api.js and the tools: all passed.
+- `tests/core-audit/run-all.mjs`: 12 files / 220 checks, 0 failed.
+- `tests/http-audit.mjs`: 67/67 checks passed.
+- `tests/p1-regression.mjs` and `tests/p2-regression.mjs`: all checks passed.
+- `tests/static-audit.mjs`: 26/27 passed; S26 (injectMode consumption) is a
+  known false positive documented in the workflow (it scans core.js only).
+- SemVer check with engines.dsh: 0.3.0-rc.2, 0.3.0-rc.3, 0.3.1, 0.4.0, 0.9.9,
+  0.10.0 and 0.10.99 accepted; 0.2.9, 0.11.0 and 0.12.0 rejected.
+- Runtime: version 0.5.0 was loaded by DSH 0.3.0-rc.3 on Windows.

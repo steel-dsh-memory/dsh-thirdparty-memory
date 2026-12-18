@@ -62,6 +62,7 @@ const base = { maxBytes: 8192, maxRelevant: 50, maxEntries: 50 }
   try {
     copyFileSync(new URL("../index.js", import.meta.url), join(root, "index.js"))
     copyFileSync(new URL("../core.js", import.meta.url), join(root, "core.js"))
+    copyFileSync(new URL("../web-api.js", import.meta.url), join(root, "web-api.js"))
     const dep = join(root, "node_modules", "@deepseek-ai", "dsh-tools")
     mkdirSync(dep, { recursive: true })
     writeFileSync(join(dep, "package.json"), JSON.stringify({ name: "@deepseek-ai/dsh-tools", type: "module", exports: "./index.js" }))

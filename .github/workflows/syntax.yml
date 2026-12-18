@@ -20,6 +20,8 @@ jobs:
           node --check core.js
           node --check index.js
           node --check server.js
+          node --check client.js
+          node --check web-api.js
       - name: Module smoke test
         run: |
           node -e "import('./core.js').then(m => { for (const k of ['loadStore','saveStore','mutateStore','renderInjection','selectEntries','storageInfo','normalizeForDedupe','autoWriteStatus','entriesForAllMode']) if (typeof m[k] !== 'function') { console.error('missing export', k); process.exit(1) } console.log('core exports ok') })"

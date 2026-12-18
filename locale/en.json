@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Long-term memory",
+    "description": "Five memory kinds, relevance-filtered injection, a review inbox and a native Memory page in Settings. Local SQLite, no network.",
+    "detail": "docs/DETAIL.md"
+  }
+}

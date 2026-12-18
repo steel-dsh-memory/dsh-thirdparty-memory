@@ -4,17 +4,51 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.5.0] — 2026-12-18
+
+Native Memory settings page, a real off switch, and an explicit DSH 0.3–0.10
+compatibility declaration.
+
+### Added
+
+- **Native Memory settings page.** A new client entry (`./client`) registers a
+  Memory page under DSH Settings through the `settings.section` slot. Its
+  same-origin Host API (`web-api.js`) is served by the optional `webServer`
+  service, so there is no extra port or separate server. Listing, reviewing,
+  adding and deleting memories now works inside DSH; when the host has no
+  `webServer`, the `remember` tool and prompt injection continue to work.
+- **Localised page metadata and icon.** `locale/en.json`, `locale/zh.json` and
+  `icon.svg` accompany the new settings page; `docs/DETAIL.md` provides the
+  detail text for the plugin market.
+- **Optional startup snapshot hook.** On startup the plugin runs
+  `../memory-backup/snapshot.mjs` when that script exists, detached and with
+  output discarded; a missing script or launch failure only logs a warning.
 
 ### Changed
 
-- **DSH compatibility declaration.** `package.json` now declares the host
-  requirement through `engines.dsh` (`>=0.3.0-0 <12.0.0-0`) and the
-  `@deepseek-ai/dsh-tools` peer range matches it. DSH runtimes below 0.3.0 now
-  trigger the host's compatibility warning and are not loaded; DSH 0.3.0-rc.2
-  through 11.x are accepted.
+- **DSH compatibility declaration.** `package.json` now declares the supported
+  host range through `engines.dsh` (`>=0.3.0-0 <0.11.0-0`) and the matching
+  `@deepseek-ai/dsh-tools` peer range. DSH 0.3 through 0.10 (including
+  `0.3.0-rc.2`) is accepted; versions below 0.3.0 and 0.11.0 or newer are
+  refused by the host's compatibility gate.
 - **Security update notice.** README and SECURITY now recommend updating to the
   latest release to receive security patches.
+
+### Fixed
+
+- **Turning memory off really hides memory.** With the master switch off, the
+  injected section is replaced by an explicit "disabled" notice so a snapshot
+  already in history is superseded. Every `remember` action is blocked at the
+  entry point, not only `add`.
+
+### Documentation
+
+- **Install-before note and memory migration prompt.** README (all three
+  languages) now warns that another memory plugin of the same kind, or working
+  on a similar principle, may conflict or create two separate memory stores. It
+  also includes a ready-to-send prompt asking the current assistant for an
+  evidence-based summary of memories about the user, with access scope and
+  source platform. The prompt sets no limit on the number of items or words.
 
 ## [0.4.11] — 2026-12-01
 

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "长期记忆",
+    "description": "五种记忆分类、按相关性注入、待审收件箱，以及设置面板里的原生「记忆」页。数据存本地 SQLite，不联网。",
+    "detail": "docs/DETAIL.md"
+  }
+}

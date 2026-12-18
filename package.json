@@ -1,17 +1,22 @@
 {
   "name": "dsh-thirdparty-memory",
-  "version": "0.4.11",
-  "description": "Unofficial third-party long-term memory plugin for DeepSeek Harness: five memory kinds (global / project / persona / ephemeral / general), a review inbox, keyword + local-vector relevant injection, SQLite storage (automatic read-only JSON migration), a local memory page and a single-file Windows manager. Updates never touch memory files. 第三方开源长期记忆插件（非官方）。",
+  "version": "0.5.0",
+  "description": "Unofficial third-party long-term memory plugin for DeepSeek Harness: five memory kinds (global / project / persona / ephemeral / general), a review inbox, keyword + local-vector relevant injection, a native Memory settings page inside DSH, SQLite storage (automatic read-only JSON migration), and an optional local memory page with a single-file Windows manager. Updates never touch memory files. 第三方开源长期记忆插件（非官方）。",
   "type": "module",
   "main": "index.js",
   "exports": {
     ".": "./index.js",
+    "./client": "./client.js",
     "./core": "./core.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json"
   },
   "files": [
     "index.js",
+    "client.js",
+    "web-api.js",
     "core.js",
     "server.js",
     "snapshot-store.js",
@@ -24,6 +29,9 @@
     "stop-memory-page.bat",
     "启动记忆页.bat",
     "停止记忆页.bat",
+    "locale/*.json",
+    "icon.svg",
+    "docs/DETAIL.md",
     "README.md",
     "README.txt",
     "README.zh-CN.md",
@@ -32,6 +40,7 @@
     "README.zh-TW.txt",
     "RELEASE-0.4.7.txt",
     "RELEASE-0.4.11.txt",
+    "RELEASE-0.5.0.txt",
     "docs/",
     "examples/",
     "tools/",
@@ -51,13 +60,20 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
     }
   },
   "engines": {
-    "dsh": ">=0.3.0-0 <12.0.0-0"
+    "dsh": ">=0.3.0-0 <0.11.0-0"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-tools": ">=0.3.0-0 <12.0.0-0"
+    "@deepseek-ai/dsh-tools": ">=0.3.0-0 <0.11.0-0"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh-tools": {
