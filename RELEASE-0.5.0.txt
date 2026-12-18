@@ -50,12 +50,33 @@ Changes
    README (en / zh-CN / zh-TW) and SECURITY recommend updating to the latest
    release for security patches.
 
-   Before installing, check whether another memory plugin of the same kind,
-   or one that works in a similar way, is already active: the two may
-   conflict or create two entirely separate memory stores. README includes a
-   ready-to-send prompt for migrating memories to another assistant. It asks
-   for an evidence-based summary, records the access scope and source platform,
-   and sets no limit on the number of items or words.
+   Before installing, make sure you do not already have another memory plugin
+   of the same kind, or one that works in a similar way. Running both may
+   conflict or create two entirely separate memory stores.
+
+   如果想要迁移记忆，可发送以下提示词：
+
+   请整理一份“关于我的记忆摘要”，方便我带到另一个 AI 助手继续使用。
+   只保留我明确说过或确认过、对未来协助有用的信息。不要根据我问过的问题猜测身份、经历或偏好，不要把你的建议、假设案例或他人经历当成我的事实。
+   按以下类别整理，无内容的类别省略：
+   1. 个人背景
+   2. 长期兴趣与偏好
+   3. 有用的关系背景
+   4. 仍需延续的项目与计划
+   5. 我明确要求持续遵循的回答偏好与约束
+
+   不凑数、不重复。每条使用“用户”称呼我，保留必要的条件、时间和适用范围；单次要求不要写成长期偏好。可能过时的信息标注“待确认”；没有依据的直接省略；无法解决的冲突保留双方，不自行选择。默认省略敏感信息，绝不输出密码、密钥等凭证。
+
+   请直接按以下格式输出：
+   访问范围：实际读取了哪些记忆或对话，有哪些访问限制。不要声称这是全部记忆。
+   【类别名称】
+   - 用户……（必要时注明适用范围、日期或待确认状态）
+   来源平台：当前平台名称，不确定则写“未知”。
+
+   The prompt asks for an evidence-based summary, records the access scope and
+   source platform, and sets no limit on the number of items or words. The
+   English and Traditional Chinese renderings are in README.md and
+   README.zh-TW.md.
 
 Verification performed on Windows, DSH 0.3.0-rc.3
 ------------------------------------------------
