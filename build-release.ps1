@@ -52,6 +52,8 @@ $files = @(
   "README.zh-CN.txt",
   "README.zh-TW.md",
   "README.zh-TW.txt",
+  "使用须知-附录.md",
+  "使用须知-附录.txt",
   "RELEASE-$Version.txt",
   "LICENSE",
   "package.json",

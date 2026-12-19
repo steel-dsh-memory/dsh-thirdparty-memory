@@ -1,4 +1,4 @@
-<#
+﻿<#
   Build the single-file dsh-memory-manager.exe.
 
   It embeds:
@@ -72,6 +72,8 @@ $resources = [ordered]@{
   "app_readme.md"          = Join-Path $PluginDir "README.md"
   "app_readme_zh_cn.md"    = Join-Path $PluginDir "README.zh-CN.md"
   "app_readme_zh_tw.md"    = Join-Path $PluginDir "README.zh-TW.md"
+  "app_notice.md"          = Join-Path $PluginDir "使用须知-附录.md"
+  "app_notice.txt"         = Join-Path $PluginDir "使用须知-附录.txt"
   "app_tutorial.md"        = Join-Path $PluginDir "docs\tutorial.md"
   "app_tutorial_zh_cn.md"  = Join-Path $PluginDir "docs\tutorial.zh-CN.md"
   "app_tutorial_zh_tw.md"  = Join-Path $PluginDir "docs\tutorial.zh-TW.md"

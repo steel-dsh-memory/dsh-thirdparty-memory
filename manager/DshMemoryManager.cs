@@ -85,6 +85,8 @@ static class Program
         { "app_tutorial_zh_tw.txt", "docs\\tutorial.zh-TW.txt" },
         { "app_license.txt", "LICENSE" },
         { "app_node_license.txt", "docs\\NODE-LICENSE.txt" },
+        { "app_notice.md", "使用须知-附录.md" },
+        { "app_notice.txt", "使用须知-附录.txt" },
         { "app_snapshot_store.js", "snapshot-store.js" },
     };
 
