@@ -32,7 +32,7 @@ using System.Windows.Forms;
 /// </summary>
 static class Program
 {
-    const string Version = "0.4.11";
+    const string Version = "0.5.0";
     const int DefaultPort = 7891;
     const string DefaultHost = "127.5.0.1";
     const string MutexName = "Global\\dsh-thirdparty-memory-manager";
@@ -64,6 +64,12 @@ static class Program
         { "app_index.js", "index.js" },
         { "app_core.js", "core.js" },
         { "app_server.js", "server.js" },
+        { "app_client.js", "client.js" },
+        { "app_web_api.js", "web-api.js" },
+        { "app_icon.svg", "icon.svg" },
+        { "app_locale_en.json", "locale\\en.json" },
+        { "app_locale_zh.json", "locale\\zh.json" },
+        { "app_detail.md", "docs\\DETAIL.md" },
         { "app_ui.html", "ui.html" },
         { "app_patch.yml", "cordis.patch.yml" },
         { "app_package.json", "package.json" },

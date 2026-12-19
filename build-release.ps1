@@ -1,4 +1,4 @@
-<#
+﻿<#
   Package the release zip.
 
   Produces:
@@ -57,17 +57,24 @@ $files = @(
   "package.json",
   "cordis.patch.yml",
   "index.js",
+  "client.js",
+  "web-api.js",
   "core.js",
   "server.js",
   "snapshot-store.js",
   "ui.html",
+  "icon.svg",
+  "locale\en.json",
+  "locale\zh.json",
   "attach.ps1",
   "build-single-exe.ps1",
   "build-release.ps1",
   "dsh-memory-manager.exe",
   "manager\DshMemoryManager.cs",
   "tools\md2txt.mjs",
+  "tools\snapshot-store.js",
   "examples\cordis.patch.yml.example",
+  "docs\DETAIL.md",
   "docs\tutorial.md",
   "docs\tutorial.txt",
   "docs\tutorial.zh-CN.md",
